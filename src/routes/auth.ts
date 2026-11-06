@@ -1,7 +1,9 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
 import type mysql from "mysql2/promise";
-import { createToken, deleteToken, getBearerToken, hashPassword, verifyPassword } from "../auth";
+import crypto from "crypto";
+import { createToken, deleteToken, getBearerToken, hashPassword, hashToken, verifyPassword } from "../auth";
+import { appUrl, sendMail } from "../mailer";
 import { getUserById, pool } from "../db";
 import { dashboardPayload } from "../dto";
 import { authRequired, syncTimezone } from "../middleware";
@@ -15,6 +17,17 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Muitas tentativas. Tente novamente em alguns minutos." },
 });
+
+// Mais restrito: cada pedido dispara um email.
+const resetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Muitos pedidos de redefinicao. Tente novamente em alguns minutos." },
+});
+
+const RESET_TOKEN_MINUTES = 60;
 
 function normalizeUsername(username: string) {
   const cleaned = username.trim();
@@ -104,3 +117,68 @@ authRouter.post("/logout", authRequired(async (req, res) => {
   if (token) await deleteToken(token);
   res.status(204).send();
 }));
+
+// Responde sempre a mesma mensagem, exista ou nao a conta, para nao revelar quais emails estao cadastrados.
+authRouter.post("/forgot-password", resetLimiter, asyncHandler(async (req, res) => {
+  const email = requireString(req.body.email, "email", 5).toLowerCase();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    "SELECT id, name, email FROM users WHERE LOWER(email) = ? LIMIT 1",
+    [email]
+  );
+  const user = rows[0] as Pick<UserRow, "id" | "name" | "email"> | undefined;
+
+  if (user) {
+    const token = crypto.randomBytes(32).toString("base64url");
+    // Um pedido novo invalida os links anteriores.
+    await pool.query("DELETE FROM password_resets WHERE user_id = ?", [user.id]);
+    await pool.query(
+      "INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, NOW() + INTERVAL ? MINUTE)",
+      [hashToken(token), user.id, RESET_TOKEN_MINUTES]
+    );
+
+    const link = `${appUrl()}/?reset=${encodeURIComponent(token)}`;
+    try {
+      await sendMail({
+        to: user.email,
+        subject: "Redefinir sua senha do FitQuest",
+        text: `Ola, ${user.name}!\n\nPara criar uma nova senha, acesse:\n${link}\n\nO link vale por ${RESET_TOKEN_MINUTES} minutos. Se voce nao pediu isso, ignore este email.`,
+        html: `<p>Ola, ${escapeHtml(user.name)}!</p><p>Para criar uma nova senha, clique no link abaixo:</p><p><a href="${link}">Redefinir minha senha</a></p><p>O link vale por ${RESET_TOKEN_MINUTES} minutos. Se voce nao pediu isso, ignore este email.</p>`,
+      });
+    } catch (error) {
+      // Nao muda a resposta: o usuario so ve que o email nao chegou e pode pedir de novo.
+      console.error("Erro ao enviar email de redefinicao:", error);
+    }
+  }
+
+  res.json({ message: "Se existir uma conta com esse email, enviamos um link para redefinir a senha." });
+}));
+
+authRouter.post("/reset-password", resetLimiter, asyncHandler(async (req, res) => {
+  const token = requireString(req.body.token, "token", 10);
+  const password = requireString(req.body.password, "password", 6);
+  validatePassword(password);
+
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    "SELECT user_id FROM password_resets WHERE token_hash = ? AND expires_at > NOW() LIMIT 1",
+    [hashToken(token)]
+  );
+  const reset = rows[0] as { user_id: number } | undefined;
+  if (!reset) {
+    res.status(400).json({ error: "Link invalido ou expirado. Peca um novo." });
+    return;
+  }
+
+  await pool.query("UPDATE users SET password_hash = ? WHERE id = ?", [hashPassword(password), reset.user_id]);
+  // Token de uso unico, e quem tinha a senha antiga perde as sessoes abertas.
+  await pool.query("DELETE FROM password_resets WHERE user_id = ?", [reset.user_id]);
+  await pool.query("DELETE FROM sessions WHERE user_id = ?", [reset.user_id]);
+
+  const user = await getUserById(reset.user_id);
+  if (!user) throw new Error("Usuario nao encontrado.");
+  const synced = await syncTimezone(req, user);
+  res.json({ token: await createToken(synced.id), ...(await dashboardPayload(synced)) });
+}));
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+}

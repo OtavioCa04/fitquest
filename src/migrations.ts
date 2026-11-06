@@ -141,6 +141,22 @@ export const migrations: Migration[] = [
       await addColumnIfMissing(connection, database, "users", "privacy_accepted_at", "privacy_accepted_at TIMESTAMP NULL");
     },
   },
+  {
+    // Tokens de "esqueci minha senha": so o hash fica no banco, validos por pouco tempo e de uso unico.
+    id: "006_password_resets",
+    up: async (connection) => {
+      await connection.query(`
+        CREATE TABLE IF NOT EXISTS password_resets (
+          token_hash CHAR(64) PRIMARY KEY,
+          user_id INT NOT NULL,
+          expires_at DATETIME NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          INDEX idx_password_resets_user (user_id),
+          CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+    },
+  },
 ];
 
 export async function runMigrations(pool: mysql.Pool, database: string) {

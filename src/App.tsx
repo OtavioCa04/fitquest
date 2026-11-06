@@ -33,6 +33,7 @@ import {
 type Screen =
   | "login"
   | "register"
+  | "forgot"
   | "home"
   | "achievements"
   | "missions"
@@ -522,10 +523,182 @@ function AuthScreen({
               ? "Nao possuo uma conta"
               : "Ja possui uma conta? Entre aqui"}
           </button>
+          {mode === "login" && (
+            <button
+              className="w-full text-center text-sm font-black uppercase tracking-[0.16em] text-[#bacbb9]"
+              onClick={() => onMode("forgot")}
+            >
+              Esqueci minha senha
+            </button>
+          )}
         </div>
       </section>
       {showPrivacy && <PrivacyModal onClose={() => setShowPrivacy(false)} />}
     </main>
+  );
+}
+
+function AuthFrame({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <main className="min-h-screen bg-[radial-gradient(circle_at_50%_15%,#073622_0%,#101012_38%,#0d0d0f_100%)] px-8 py-10 text-white">
+      <section className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-md flex-col justify-center">
+        <div className="mb-10 flex flex-col items-center">
+          <Logo />
+          <h1 className="mt-6 text-center text-3xl font-black uppercase tracking-tight text-[#00e676]">
+            {title}
+          </h1>
+        </div>
+        <div className="space-y-5">{children}</div>
+      </section>
+    </main>
+  );
+}
+
+function ForgotPasswordScreen({ onBack }: { onBack: () => void }) {
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const submit = async () => {
+    try {
+      setError("");
+      setLoading(true);
+      const result = await api<{ message: string }>("/api/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      });
+      setMessage(result.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro ao pedir redefinicao.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthFrame title="Esqueci minha senha">
+      {message ? (
+        <p className="rounded-2xl border border-[#00e676]/30 bg-[#00e676]/10 p-4 text-sm text-[#75ff9e]">
+          {message}
+        </p>
+      ) : (
+        <>
+          <p className="text-center text-[#d7ded2]">
+            Informe o email da sua conta e enviaremos um link para criar uma nova
+            senha.
+          </p>
+          <Field
+            label="Email"
+            value={email}
+            onChange={setEmail}
+            type="email"
+            placeholder="seu@email.com"
+          />
+          {error && (
+            <p className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+              {error}
+            </p>
+          )}
+          <Button onClick={submit} disabled={loading || !email}>
+            {loading ? "ENVIANDO..." : "ENVIAR LINK"}
+          </Button>
+        </>
+      )}
+      <button
+        className="w-full py-4 text-center text-lg font-black uppercase tracking-[0.16em] text-[#00e676]"
+        onClick={onBack}
+      >
+        Voltar para o login
+      </button>
+    </AuthFrame>
+  );
+}
+
+function ResetPasswordScreen({
+  resetToken,
+  onDone,
+  onBack,
+}: {
+  resetToken: string;
+  onDone: (data: DashboardData) => void;
+  onBack: () => void;
+}) {
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const submit = async () => {
+    try {
+      setError("");
+      setLoading(true);
+      if (!passwordIsStrong(password))
+        throw new Error("A senha ainda nao atende todos os requisitos.");
+      if (password !== confirmPassword) throw new Error("As senhas nao conferem.");
+      const data = await api<AuthResponse>("/api/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify({ token: resetToken, password }),
+      });
+      saveToken(data.token);
+      onDone(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro ao redefinir senha.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthFrame title="Criar nova senha">
+      <PasswordField
+        label="Nova senha"
+        value={password}
+        onChange={setPassword}
+        visible={showPassword}
+        onToggle={() => setShowPassword((value) => !value)}
+        placeholder="********"
+      />
+      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#303438] bg-[#151618] p-3">
+        {passwordChecks(password).map((check) => (
+          <span
+            key={check.label}
+            className={`text-xs font-black uppercase tracking-wider ${check.valid ? "text-[#00e676]" : "text-[#858b88]"}`}
+          >
+            {check.valid ? "OK" : "--"} {check.label}
+          </span>
+        ))}
+      </div>
+      <PasswordField
+        label="Confirmar"
+        value={confirmPassword}
+        onChange={setConfirmPassword}
+        visible={showPassword}
+        onToggle={() => setShowPassword((value) => !value)}
+        placeholder="********"
+      />
+      {error && (
+        <p className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+          {error}
+        </p>
+      )}
+      <Button onClick={submit} disabled={loading}>
+        {loading ? "SALVANDO..." : "SALVAR NOVA SENHA"}
+      </Button>
+      <button
+        className="w-full py-4 text-center text-lg font-black uppercase tracking-[0.16em] text-[#00e676]"
+        onClick={onBack}
+      >
+        Voltar para o login
+      </button>
+    </AuthFrame>
   );
 }
 
@@ -1520,6 +1693,9 @@ export default function App() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+  const [resetToken, setResetToken] = useState(
+    () => new URLSearchParams(window.location.search).get("reset") || "",
+  );
 
   // Qualquer navegacao normal sai do modo de edicao de treino.
   const navigate = (next: Screen) => {
@@ -1569,6 +1745,32 @@ export default function App() {
         <Zap className="animate-pulse" size={52} fill="currentColor" />
       </div>
     );
+  }
+
+  if (resetToken) {
+    const leaveReset = () => {
+      // Tira o token da barra de endereco para ele nao ficar no historico.
+      window.history.replaceState(null, "", window.location.pathname);
+      setResetToken("");
+    };
+    return (
+      <ResetPasswordScreen
+        resetToken={resetToken}
+        onDone={(next) => {
+          leaveReset();
+          setData(next);
+          navigate("home");
+        }}
+        onBack={() => {
+          leaveReset();
+          navigate("login");
+        }}
+      />
+    );
+  }
+
+  if (!data && screen === "forgot") {
+    return <ForgotPasswordScreen onBack={() => navigate("login")} />;
   }
 
   if (!data) {
