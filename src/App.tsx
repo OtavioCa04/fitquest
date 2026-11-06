@@ -21,7 +21,8 @@ import {
   Zap,
   Route,
 } from "lucide-react";
-import { buildDailyMissions, formatDate } from "./achievements";
+import { buildDailyMissions, formatDate, todayInTimezone } from "./achievements";
+import { WorkoutHeatmap } from "./components/WorkoutHeatmap";
 import {
   Achievement,
   DashboardData,
@@ -820,6 +821,8 @@ function HomeScreen({
           </div>
         </div>
       </section>
+
+      <WorkoutHeatmap workouts={data.workouts} today={todayInTimezone(data.user.timezone)} />
 
       <h2 className="mb-6 text-4xl font-black uppercase">Ultimos treinos</h2>
       {error && (
