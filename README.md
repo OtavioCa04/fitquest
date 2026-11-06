@@ -72,6 +72,7 @@ O app precisa de HTTPS em producao para poder ser instalado e mandar notificacoe
 - Protecao de sequencia: custa 300 XP do saldo (o level nao cai), maximo de 2 guardadas. Se o usuario perde dias e tem protecoes suficientes para cobrir o buraco, elas sao usadas automaticamente e a sequencia continua.
 - Botao "Compartilhar" gera uma imagem no formato de story (1080x1920) com sequencia, level, XP e calendario; no celular abre a folha de compartilhar, no PC baixa o PNG.
 - Titulos por level (Iniciante, Aprendiz... ate Imortal no level 20). Ao subir de level ou desbloquear conquista aparece uma comemoracao animada com confete (desligado para quem pede menos movimento no sistema).
+- Ranking semanal de amigos (segunda a domingo, no fuso do usuario): soma o XP de treinos e missoes da semana. Amizade e mutua: pedido pelo @usuario que o outro precisa aceitar (maximo de 100 amigos). Cada um so ve o ranking dos proprios amigos.
 - Home mostra um calendario das ultimas 16 semanas, com a intensidade de treinos por dia.
 - PWA: o app pode ser instalado no celular e mostra uma tela propria quando esta sem internet.
 - Lembrete de sequencia: com as chaves VAPID configuradas, quem ativar no Perfil recebe uma notificacao (as `REMINDER_HOUR`, padrao 20h no fuso do usuario) se tiver sequencia e ainda nao tiver treinado no dia. No maximo 1 por dia.
@@ -91,6 +92,11 @@ O app precisa de HTTPS em producao para poder ser instalado e mandar notificacoe
 | DELETE | `/api/me` | Exclui a conta (pede a senha) |
 | GET | `/api/me/export` | Exporta todos os dados do usuario (JSON) |
 | POST | `/api/me/streak-freeze` | Compra uma protecao de sequencia com XP |
+| GET | `/api/friends` | Lista amigos e pedidos pendentes |
+| POST | `/api/friends/requests` | Envia pedido de amizade pelo @usuario |
+| POST | `/api/friends/requests/:userId/accept` | Aceita um pedido recebido |
+| DELETE | `/api/friends/:userId` | Recusa, cancela ou desfaz amizade |
+| GET | `/api/friends/ranking` | Ranking da semana (voce + amigos) |
 | GET | `/api/workouts` | Lista treinos do usuario logado |
 | POST | `/api/workouts` | Cria treino |
 | PUT | `/api/workouts/:id` | Edita treino |

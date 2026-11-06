@@ -19,10 +19,12 @@ import {
   User,
   X,
   Zap,
+  Crown,
   Route,
 } from "lucide-react";
 import { buildDailyMissions, formatDate, todayInTimezone } from "./achievements";
 import { api, clearToken, saveToken, token, UNAUTHORIZED_EVENT } from "./api";
+import { RankingView } from "./components/RankingView";
 import { ReminderSettings } from "./components/ReminderSettings";
 import { CelebrationOverlay, celebrationKey } from "./components/CelebrationOverlay";
 import { StreakCard } from "./components/StreakCard";
@@ -45,6 +47,7 @@ type Screen =
   | "home"
   | "achievements"
   | "missions"
+  | "ranking"
   | "workout"
   | "profile";
 type AuthResponse = DashboardData & { token: string };
@@ -699,12 +702,13 @@ function BottomNav({
     { id: "home" as Screen, label: "Home", icon: Home },
     { id: "achievements" as Screen, label: "Conquistas", icon: Trophy },
     { id: "missions" as Screen, label: "Missoes", icon: Target },
+    { id: "ranking" as Screen, label: "Ranking", icon: Crown },
     { id: "profile" as Screen, label: "Perfil", icon: User },
   ];
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#2a2b2f] bg-[#101012]">
-      <div className="mx-auto grid h-20 max-w-md grid-cols-4">
+      <div className="mx-auto grid h-20 max-w-md grid-cols-5">
         {items.map((item) => {
           const Icon = item.icon;
           const active = screen === item.id;
@@ -1777,6 +1781,12 @@ export default function App() {
     content = <AchievementsScreen data={syncedData} setScreen={navigate} />;
   else if (screen === "missions")
     content = <MissionsScreen data={syncedData} setScreen={navigate} />;
+  else if (screen === "ranking")
+    content = (
+      <Shell screen="ranking" setScreen={navigate}>
+        <RankingView today={todayInTimezone(syncedData.user.timezone)} />
+      </Shell>
+    );
   else if (screen === "workout")
     content = (
       <WorkoutScreen

@@ -194,6 +194,32 @@ export const migrations: Migration[] = [
       `);
     },
   },
+  {
+    id: "009_friendships",
+    up: async (connection) => {
+      // Amizade mutua: pedido (pending) que o outro precisa aceitar (accepted).
+      await connection.query(`
+        CREATE TABLE IF NOT EXISTS friendships (
+          requester_id INT NOT NULL,
+          addressee_id INT NOT NULL,
+          status ENUM('pending', 'accepted') NOT NULL DEFAULT 'pending',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          accepted_at TIMESTAMP NULL,
+          PRIMARY KEY (requester_id, addressee_id),
+          INDEX idx_friendships_addressee (addressee_id, status),
+          CONSTRAINT fk_friendships_requester FOREIGN KEY (requester_id) REFERENCES users(id) ON DELETE CASCADE,
+          CONSTRAINT fk_friendships_addressee FOREIGN KEY (addressee_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      // Treinos sao somados por semana no ranking.
+      const [indexes] = await connection.query<mysql.RowDataPacket[]>(
+        "SHOW INDEX FROM workouts WHERE Key_name = 'idx_workouts_user_date'",
+      );
+      if (indexes.length === 0) {
+        await connection.query("CREATE INDEX idx_workouts_user_date ON workouts (user_id, date)");
+      }
+    },
+  },
 ];
 
 export async function runMigrations(pool: mysql.Pool, database: string) {

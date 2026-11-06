@@ -5,6 +5,7 @@ import { fileURLToPath } from "url";
 import { DB_NAME, initDatabase, pool } from "./src/db";
 import { authRouter } from "./src/routes/auth";
 import { setupPush, startStreakReminders } from "./src/push";
+import { friendsRouter } from "./src/routes/friends";
 import { meRouter } from "./src/routes/me";
 import { pushRouter } from "./src/routes/push";
 import { workoutsRouter } from "./src/routes/workouts";
@@ -37,6 +38,7 @@ async function startServer() {
   app.use("/api/auth", authRouter);
   app.use("/api/me", meRouter);
   app.use("/api/push", pushRouter);
+  app.use("/api/friends", friendsRouter);
   app.use("/api/workouts", workoutsRouter);
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Endpoint nao encontrado." });

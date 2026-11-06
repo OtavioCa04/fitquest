@@ -2,6 +2,7 @@ import express from "express";
 import type mysql from "mysql2/promise";
 import { verifyPassword } from "../auth";
 import { getUserById, pool } from "../db";
+import { listFriends } from "../friends";
 import { buyStreakFreeze, getFrozenDates } from "../streak-freeze";
 import { dashboardPayload, workoutDto } from "../dto";
 import { authRequired } from "../middleware";
@@ -88,6 +89,7 @@ meRouter.get("/export", authRequired(async (_req, res, user) => {
     workouts: (workouts as WorkoutRow[]).map(workoutDto),
     missionRewards: rewards,
     streakFreezeDays: await getFrozenDates(pool, user.id),
+    friends: await listFriends(user.id),
     activeSessions: sessions.map((session) => ({ createdAt: session.created_at })),
   });
 }));
