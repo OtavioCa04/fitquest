@@ -3,6 +3,7 @@ import { Flame, Snowflake, Zap } from "lucide-react";
 import { addDays, todayInTimezone } from "../achievements";
 import { api } from "../api";
 import type { DashboardData } from "../types";
+import { ShareButton } from "./ShareButton";
 
 export function StreakCard({
   data,
@@ -50,7 +51,11 @@ export function StreakCard({
         </div>
       </div>
 
-      <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#2a2b2f] pt-4">
+      <div className="mt-4 flex justify-end">
+        <ShareButton data={data} />
+      </div>
+
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#2a2b2f] pt-4">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-black uppercase tracking-widest text-[#7fd8ff]">
             <Snowflake size={16} />
