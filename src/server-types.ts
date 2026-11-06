@@ -11,8 +11,6 @@ export type UserRow = {
   bio: string | null;
   avatar_data: string | null;
   xp: number;
-  level: number;
-  streak: number;
   password_hash: string;
   created_at: Date;
 };
