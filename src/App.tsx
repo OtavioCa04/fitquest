@@ -96,6 +96,33 @@ async function api<T>(url: string, options: RequestInit = {}) {
   return response.json() as Promise<T>;
 }
 
+const AVATAR_SIZE = 256;
+
+// Recorta o centro da foto em um quadrado e reduz para 256x256 JPEG (~20-40 KB),
+// em vez de mandar a foto original de varios MB para o servidor.
+async function resizeAvatar(file: File) {
+  const bitmap = await createImageBitmap(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = AVATAR_SIZE;
+  canvas.height = AVATAR_SIZE;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas indisponivel.");
+  context.drawImage(
+    bitmap,
+    (bitmap.width - side) / 2,
+    (bitmap.height - side) / 2,
+    side,
+    side,
+    0,
+    0,
+    AVATAR_SIZE,
+    AVATAR_SIZE,
+  );
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
 function Logo({ small = false }: { small?: boolean }) {
   return (
     <div
@@ -1160,11 +1187,14 @@ function ProfileScreen({
     Math.round((data.user.xp / data.user.maxXp) * 100),
   );
 
-  const onFile = (file?: File) => {
+  const onFile = async (file?: File) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setAvatarData(String(reader.result || ""));
-    reader.readAsDataURL(file);
+    try {
+      setError("");
+      setAvatarData(await resizeAvatar(file));
+    } catch {
+      setError("Nao foi possivel ler essa imagem.");
+    }
   };
 
   const save = async () => {
@@ -1173,7 +1203,13 @@ function ProfileScreen({
       setSaved(false);
       const updated = await api<DashboardData>("/api/me", {
         method: "PATCH",
-        body: JSON.stringify({ name, phone, bio, avatarData }),
+        // A foto so vai no corpo quando muda: ela e o campo mais pesado do perfil.
+        body: JSON.stringify({
+          name,
+          phone,
+          bio,
+          ...(avatarData !== data.user.avatarData ? { avatarData } : {}),
+        }),
       });
       applyData(updated);
       setSaved(true);
@@ -1234,6 +1270,7 @@ function ProfileScreen({
             Bio
           </span>
           <textarea
+            maxLength={500}
             value={bio}
             onChange={(event) => setBio(event.target.value)}
             className="min-h-32 w-full rounded-2xl border border-[#3b4740] bg-[#1b1b1d] p-5 text-lg font-bold text-white outline-none focus:border-[#00e676]"

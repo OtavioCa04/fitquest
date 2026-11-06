@@ -4,6 +4,9 @@ import { dashboardPayload } from "../dto";
 import { authRequired } from "../middleware";
 import { optionalString } from "../validation";
 
+// O front-end envia a foto ja reduzida para 256x256 (~40 KB); 300 KB de base64 e folga suficiente.
+const MAX_AVATAR_CHARS = 300_000;
+
 export const meRouter = express.Router();
 
 meRouter.get("/", authRequired(async (_req, res, user) => {
@@ -16,8 +19,17 @@ meRouter.patch("/", authRequired(async (req, res, user) => {
   const bio = optionalString(req.body.bio);
   const avatarData = optionalString(req.body.avatarData);
 
-  if (avatarData && !avatarData.startsWith("data:image/")) {
-    res.status(400).json({ error: "A foto precisa ser uma imagem valida." });
+  if (name.length > 120 || phone.length > 40 || bio.length > 500) {
+    res.status(400).json({ error: "Nome (120), telefone (40) ou bio (500) passou do limite de caracteres." });
+    return;
+  }
+
+  if (avatarData && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatarData)) {
+    res.status(400).json({ error: "A foto precisa ser uma imagem JPEG, PNG ou WebP." });
+    return;
+  }
+  if (avatarData.length > MAX_AVATAR_CHARS) {
+    res.status(400).json({ error: "A foto e grande demais." });
     return;
   }
 

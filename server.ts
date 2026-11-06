@@ -24,7 +24,7 @@ async function startServer() {
   // sem isso o rate limit enxerga todos os usuarios com o IP do proxy.
   const trustProxy = Number(process.env.TRUST_PROXY || 0);
   if (trustProxy > 0) app.set("trust proxy", trustProxy);
-  app.use(express.json({ limit: "12mb" }));
+  app.use(express.json({ limit: "512kb" }));
 
   app.get("/api/health", asyncHandler(async (_req, res) => {
     await pool.query("SELECT 1");
