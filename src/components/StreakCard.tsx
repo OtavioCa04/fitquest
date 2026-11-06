@@ -41,7 +41,7 @@ export function StreakCard({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xl font-black">
-            <span className="text-[#00e676]">{user.streak}</span> DIAS SEGUIDOS
+            <span className="text-[#00e676]">{user.streak}</span> {user.streak === 1 ? "DIA SEGUIDO" : "DIAS SEGUIDOS"}
           </p>
           {savedYesterday ? (
             <p className="text-base font-bold text-[#7fd8ff]">Uma protecao salvou sua sequencia ontem!</p>

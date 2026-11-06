@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   addDays,
   buildAchievements,
-  buildDailyMissions,
   calculateStreak,
   isValidTimezone,
   todayInTimezone,
@@ -111,15 +110,6 @@ describe("buildAchievements", () => {
   });
 });
 
-describe("buildDailyMissions", () => {
-  it("uses the same real km logic as achievements", () => {
-    const missions = buildDailyMissions(
-      [{ ...workout("2026-06-05"), detail: "5 km" }],
-      "2026-06-05"
-    );
-    expect(missions.find((mission) => mission.id === "daily-km")?.completed).toBe(true);
-  });
-});
 
 describe("password hashing", () => {
   it("verifies a generated hash", () => {

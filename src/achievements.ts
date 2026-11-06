@@ -8,17 +8,6 @@ type WorkoutLike = Pick<
   startTime?: string;
 };
 
-export type DailyMission = {
-  id: string;
-  title: string;
-  description: string;
-  progress: number;
-  target: number;
-  reward: number;
-  suffix?: string;
-  completed: boolean;
-};
-
 export function formatDate(value: string | Date) {
   if (value instanceof Date) {
     const year = value.getFullYear();
@@ -72,9 +61,6 @@ export function formatTime(value: string) {
   return String(value).slice(0, 5);
 }
 
-function workoutStartTime(workout: WorkoutLike) {
-  return formatTime(workout.start_time || workout.startTime || "");
-}
 
 export function workoutKm(workout: Pick<WorkoutLike, "type" | "detail">) {
   if (!/corrida|caminh|bike|cicl/i.test(workout.type)) return 0;
@@ -109,63 +95,6 @@ export function countTrainingDays(workouts: WorkoutRow[]) {
   return new Set(workouts.map((workout) => formatDate(workout.date))).size;
 }
 
-export function buildDailyMissions(
-  workouts: WorkoutLike[],
-  date = formatDate(new Date()),
-): DailyMission[] {
-  const todayWorkouts = workouts.filter(
-    (workout) => formatDate(workout.date) === date,
-  );
-  const totalKm = totalWorkoutKm(todayWorkouts);
-  const trainedEarlyToday = todayWorkouts.some(
-    (workout) => Number(workoutStartTime(workout).slice(0, 2)) < 8,
-  );
-  const trainedAfter18Today = todayWorkouts.some(
-    (workout) => Number(workoutStartTime(workout).slice(0, 2)) >= 18,
-  );
-  const streak = calculateStreak(workouts, date);
-
-  const missions = [
-    {
-      id: "daily-workout",
-      title: "Treino do dia",
-      description: "Cadastre 1 treino hoje",
-      progress: todayWorkouts.length,
-      target: 1,
-      reward: 120,
-    },
-    {
-      id: "time-window",
-      title: "Horario marcado",
-      description: "Treine antes das 08:00 ou depois das 18:00",
-      progress: trainedEarlyToday || trainedAfter18Today ? 1 : 0,
-      target: 1,
-      reward: 90,
-    },
-    {
-      id: "daily-km",
-      title: "Km acumulado",
-      description: "Some 5 km em corrida, caminhada ou bike",
-      progress: Math.min(totalKm, 5),
-      target: 5,
-      reward: 150,
-      suffix: "km",
-    },
-    {
-      id: "streak-3",
-      title: "Ritmo constante",
-      description: "Mantenha 3 dias em sequencia",
-      progress: streak,
-      target: 3,
-      reward: 180,
-    },
-  ];
-
-  return missions.map((mission) => ({
-    ...mission,
-    completed: mission.progress >= mission.target,
-  }));
-}
 
 export function buildAchievements(
   workouts: WorkoutRow[],

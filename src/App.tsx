@@ -19,10 +19,16 @@ import {
   User,
   X,
   Zap,
+  Sunrise,
+  Moon,
+  Repeat,
+  HeartPulse,
+  Shuffle,
   Crown,
   Route,
 } from "lucide-react";
-import { buildDailyMissions, formatDate, todayInTimezone } from "./achievements";
+import { formatDate, todayInTimezone } from "./achievements";
+import { buildDailyMissions, buildWeeklyChallenges, weekRange } from "./missions";
 import { api, clearToken, saveToken, token, UNAUTHORIZED_EVENT } from "./api";
 import { RankingView } from "./components/RankingView";
 import { ReminderSettings } from "./components/ReminderSettings";
@@ -701,7 +707,7 @@ function BottomNav({
   const items = [
     { id: "home" as Screen, label: "Home", icon: Home },
     { id: "achievements" as Screen, label: "Conquistas", icon: Trophy },
-    { id: "missions" as Screen, label: "Missoes", icon: Target },
+    { id: "missions" as Screen, label: "Missoes", icon: Target, outline: true },
     { id: "ranking" as Screen, label: "Ranking", icon: Crown },
     { id: "profile" as Screen, label: "Perfil", icon: User },
   ];
@@ -718,7 +724,7 @@ function BottomNav({
               onClick={() => setScreen(item.id)}
               className={`flex flex-col items-center justify-center gap-1 text-xs font-bold ${active ? "text-[#00e676]" : "text-[#d7ded2]"}`}
             >
-              <Icon size={26} fill={active ? "currentColor" : "none"} />
+              <Icon size={26} fill={active && !("outline" in item) ? "currentColor" : "none"} strokeWidth={active ? 2.6 : 2} />
               <span>{item.label}</span>
             </button>
           );
@@ -918,38 +924,31 @@ function MissionsScreen({
   data: DashboardData;
   setScreen: (screen: Screen) => void;
 }) {
-  const missionIcons = {
-    "daily-workout": Dumbbell,
-    "time-window": Clock3,
-    "daily-km": Route,
-    "streak-3": CalendarCheck2,
+  const missionIcons: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
+    dumbbell: Dumbbell,
+    sunrise: Sunrise,
+    moon: Moon,
+    route: Route,
+    calendar: CalendarCheck2,
+    flame: Flame,
+    clock: Clock3,
+    repeat: Repeat,
+    heart: HeartPulse,
+    shuffle: Shuffle,
   };
-  const dailyMissions = buildDailyMissions(data.workouts).map((mission) => ({
+  const today = todayInTimezone(data.user.timezone);
+  const dailyMissions = buildDailyMissions(data.workouts, today).map((mission) => ({
     ...mission,
-    icon: missionIcons[mission.id as keyof typeof missionIcons] || Target,
+    icon: missionIcons[mission.icon] || Target,
   }));
-  const featuredMissions = [
-    {
-      icon: Flame,
-      title: "Primeiro passo",
-      description: "Cadastre seu primeiro treino no FitQuest",
-      progress: Math.min(data.workouts.length, 1),
-      target: 1,
-      reward: 500,
-      color: "#00e676",
-    },
-    {
-      icon: Dumbbell,
-      title: "Treinamento de heroi",
-      description: "Complete 3 treinos de alta intensidade",
-      progress: data.workouts.filter(
-        (workout) => workout.intensity === "Intenso",
-      ).length,
-      target: 3,
-      reward: 1200,
-      color: "#ffdb3c",
-    },
-  ];
+  const weeklyColors = ["#ffdb3c", "#7fd8ff"];
+  const weeklyChallenges = buildWeeklyChallenges(data.workouts, today).map((mission, index) => ({
+    ...mission,
+    icon: missionIcons[mission.icon] || Target,
+    color: weeklyColors[index % weeklyColors.length],
+  }));
+  const weekEnd = weekRange(today).end;
+  const daysToWeekEnd = Math.round((Date.parse(weekEnd) - Date.parse(today)) / 86_400_000);
 
   return (
     <Shell screen="missions" setScreen={setScreen}>
@@ -960,17 +959,28 @@ function MissionsScreen({
         <XpChip xp={data.user.xp} />
       </div>
 
-      <section className="mb-8 space-y-5">
-        {featuredMissions.map((mission) => (
-          <MissionProgressCard key={mission.title} mission={mission} />
-        ))}
+      <section className="mb-8">
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <h3 className="text-xl font-black uppercase tracking-[0.12em] text-[#d7ded2]">
+            Desafios da semana
+          </h3>
+          <p className="shrink-0 text-xs font-bold text-[#bacbb9]">
+            {daysToWeekEnd === 0 ? "Termina hoje" : `Termina em ${daysToWeekEnd} dias`}
+          </p>
+        </div>
+        <div className="space-y-5">
+          {weeklyChallenges.map((mission) => (
+            <MissionProgressCard key={mission.id} mission={mission} />
+          ))}
+        </div>
       </section>
 
       <section className="mb-8">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex items-end justify-between gap-3">
           <h3 className="text-xl font-black uppercase tracking-[0.12em] text-[#d7ded2]">
             Missoes diarias
           </h3>
+          <p className="shrink-0 text-xs font-bold text-[#bacbb9]">Novas a meia-noite</p>
         </div>
         <div className="space-y-4">
           {dailyMissions.map((mission) => (
@@ -993,10 +1003,12 @@ function MissionProgressCard({
     target: number;
     reward: number;
     color: string;
+    suffix?: string;
   };
 }) {
   const Icon = mission.icon;
   const cappedProgress = Math.min(mission.progress, mission.target);
+  const done = mission.progress >= mission.target;
   const percent = Math.min(
     100,
     Math.round((cappedProgress / mission.target) * 100),
@@ -1024,9 +1036,18 @@ function MissionProgressCard({
       </div>
       <div className="mb-2 flex items-center justify-between text-xs font-black">
         <span style={{ color: mission.color }}>
-          {cappedProgress}/{mission.target}
+          {cappedProgress.toLocaleString("pt-BR")}/{mission.target.toLocaleString("pt-BR")}
+          {mission.suffix ? ` ${mission.suffix}` : ""}
         </span>
-        <span className="text-[#d7ded2]">{percent}%</span>
+        <span className={done ? "flex items-center gap-1 text-[#00e676]" : "text-[#d7ded2]"}>
+          {done ? (
+            <>
+              <CheckCircle2 size={14} /> Completo
+            </>
+          ) : (
+            `${percent}%`
+          )}
+        </span>
       </div>
       <div className="h-3 rounded-full bg-[#353437]">
         <div

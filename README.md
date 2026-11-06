@@ -64,7 +64,9 @@ O app precisa de HTTPS em producao para poder ser instalado e mandar notificacoe
 - "Esqueci minha senha" envia um link por email, valido por 60 minutos e de uso unico.
 - Cada treino gera XP: Leve 25, Moderado 50, Intenso 75. Treinos podem ser editados ou excluidos (o XP e ajustado).
 - Treinos aceitam datas de ate 7 dias atras (nunca no futuro), com limite de 5 por dia.
-- Missoes diarias pagam XP so no proprio dia; sao recalculadas quando um treino de hoje muda.
+- Missoes diarias: "Treino do dia" sempre, mais 2 sorteadas por data de um pool de 10 (madrugador, treino noturno, km, sessao longa, dose dupla, forca, cardio...). Pagam XP so no proprio dia.
+- Desafios semanais: 2 sorteados por semana de um pool de 6 (dias ativos, km, treinos intensos, minutos, tipos diferentes), pagam 350 a 550 XP. A escolha e deterministica: todo mundo tem as mesmas missoes no mesmo dia.
+- Missoes e desafios sao recalculados quando um treino muda: o XP e pago ao completar e retirado se deixar de valer.
 - "Hoje", sequencia e missoes usam o fuso horario do navegador do usuario.
 - Dias de treino contam datas unicas: varios treinos no mesmo dia contam como 1 dia.
 - Perfil salva nome, telefone, bio e foto (reduzida para 256x256 no navegador).

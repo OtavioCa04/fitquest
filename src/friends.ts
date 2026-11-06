@@ -1,6 +1,6 @@
 import type mysql from "mysql2/promise";
-import { addDays } from "./achievements";
 import { pool } from "./db";
+import { weekRange } from "./missions";
 import { ValidationError } from "./validation";
 
 export const MAX_FRIENDS = 100;
@@ -11,12 +11,7 @@ export class FriendError extends Error {
   }
 }
 
-// Semana de segunda a domingo que contem "today".
-export function weekRange(today: string) {
-  const weekday = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const start = addDays(today, -weekday);
-  return { start, end: addDays(start, 6) };
-}
+export { weekRange };
 
 export type RankingRow = { id: number; name: string; username: string; weeklyXp: number; workouts: number };
 

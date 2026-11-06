@@ -1,6 +1,7 @@
 import express from "express";
 import type mysql from "mysql2/promise";
-import { buildDailyMissions, formatDate } from "../achievements";
+import { formatDate } from "../achievements";
+import { buildDailyMissions, buildWeeklyChallenges, weekRange } from "../missions";
 import { getUserById, getUserWorkouts, pool } from "../db";
 import { dashboardPayload, userToday, workoutDto } from "../dto";
 import { authRequired } from "../middleware";
@@ -56,27 +57,35 @@ async function syncTodayMissionRewards(connection: mysql.PoolConnection, userId:
     "SELECT * FROM workouts WHERE user_id = ? ORDER BY date DESC, id DESC",
     [userId]
   );
-  const missions = buildDailyMissions(rows as WorkoutRow[], today);
-  const [rewardRows] = await connection.query<mysql.RowDataPacket[]>(
-    "SELECT mission_id, xp FROM daily_mission_rewards WHERE user_id = ? AND reward_date = ?",
-    [userId, today]
-  );
-  const rewarded = new Map(rewardRows.map((row) => [String(row.mission_id), Number(row.xp)]));
+  const workouts = rows as WorkoutRow[];
+  // Missoes do dia ficam registradas no proprio dia; desafios da semana, na segunda-feira.
+  const groups = [
+    { rewardDate: today, missions: buildDailyMissions(workouts, today) },
+    { rewardDate: weekRange(today).start, missions: buildWeeklyChallenges(workouts, today) },
+  ];
 
   let xpDelta = 0;
-  for (const mission of missions) {
-    if (mission.completed && !rewarded.has(mission.id)) {
-      await connection.query(
-        "INSERT INTO daily_mission_rewards (user_id, mission_id, reward_date, xp) VALUES (?, ?, ?, ?)",
-        [userId, mission.id, today, mission.reward]
-      );
-      xpDelta += mission.reward;
-    } else if (!mission.completed && rewarded.has(mission.id)) {
-      await connection.query(
-        "DELETE FROM daily_mission_rewards WHERE user_id = ? AND mission_id = ? AND reward_date = ?",
-        [userId, mission.id, today]
-      );
-      xpDelta -= rewarded.get(mission.id) || 0;
+  for (const { rewardDate, missions } of groups) {
+    const [rewardRows] = await connection.query<mysql.RowDataPacket[]>(
+      "SELECT mission_id, xp FROM daily_mission_rewards WHERE user_id = ? AND reward_date = ?",
+      [userId, rewardDate]
+    );
+    const rewarded = new Map(rewardRows.map((row) => [String(row.mission_id), Number(row.xp)]));
+
+    for (const mission of missions) {
+      if (mission.completed && !rewarded.has(mission.id)) {
+        await connection.query(
+          "INSERT INTO daily_mission_rewards (user_id, mission_id, reward_date, xp) VALUES (?, ?, ?, ?)",
+          [userId, mission.id, rewardDate, mission.reward]
+        );
+        xpDelta += mission.reward;
+      } else if (!mission.completed && rewarded.has(mission.id)) {
+        await connection.query(
+          "DELETE FROM daily_mission_rewards WHERE user_id = ? AND mission_id = ? AND reward_date = ?",
+          [userId, mission.id, rewardDate]
+        );
+        xpDelta -= rewarded.get(mission.id) || 0;
+      }
     }
   }
 
