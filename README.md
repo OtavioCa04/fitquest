@@ -38,7 +38,7 @@ Acesse:
 http://localhost:3000
 ```
 
-O servidor cria automaticamente o banco `fitquest` e as tabelas `users` e `workouts`. Se quiser criar manualmente no phpMyAdmin ou MySQL Workbench, use o arquivo `database.sql`.
+O servidor cria o banco `fitquest` e aplica as migrations de `src/migrations.ts` ao iniciar (ficam registradas na tabela `schema_migrations`). Para mudar o schema, crie uma migration nova no fim da lista; nunca edite uma ja publicada. O `database.sql` e so uma referencia do schema atual.
 
 ## Producao
 
@@ -52,24 +52,21 @@ npm start
 
 - **Build command:** `npm install && npm run build`
 - **Start command:** `npm start`
-- **Variaveis:** as do `.env.example`, com `TRUST_PROXY=1` (a hospedagem fica na frente do app como proxy) e os dados do MySQL gerenciado.
+- **Variaveis:** as do `.env.example`, com `TRUST_PROXY=1` (a hospedagem fica na frente do app como proxy), `APP_URL` com o endereco publico, `RESEND_API_KEY`/`MAIL_FROM` para os emails e os dados do MySQL gerenciado.
 
 ## Funcionalidades
 
-- Cadastro cria usuario novo no MySQL.
-- Login busca o usuario no MySQL e valida a senha.
-- Senhas ficam salvas com hash PBKDF2, nao em texto puro.
-- Sessao usa token Bearer salvo no `localStorage` e persistido na tabela `sessions`.
-- Sessoes expiram em 30 dias.
-- Login/cadastro tem rate limit de 10 tentativas por IP a cada 15 minutos.
-- Treinos sao gravados no MySQL vinculados ao usuario logado.
-- Cada treino gera XP: Leve 25, Moderado 50, Intenso 75.
-- Senha de cadastro exige 8 caracteres, letra maiuscula, numero e caractere especial.
-- Dashboard mostra ultimos treinos, sequencia, XP e total por usuario.
+- Cadastro exige aceite da Politica de Privacidade e senha com 8 caracteres, maiuscula, numero e caractere especial.
+- Senhas ficam salvas com hash PBKDF2; tokens de sessao e de redefinicao ficam salvos so como hash SHA-256.
+- Sessoes expiram em 30 dias. Login/cadastro tem rate limit de 10 tentativas por IP a cada 15 minutos.
+- "Esqueci minha senha" envia um link por email, valido por 60 minutos e de uso unico.
+- Cada treino gera XP: Leve 25, Moderado 50, Intenso 75. Treinos podem ser editados ou excluidos (o XP e ajustado).
+- Treinos aceitam datas de ate 7 dias atras (nunca no futuro), com limite de 5 por dia.
+- Missoes diarias pagam XP so no proprio dia; sao recalculadas quando um treino de hoje muda.
+- "Hoje", sequencia e missoes usam o fuso horario do navegador do usuario.
 - Dias de treino contam datas unicas: varios treinos no mesmo dia contam como 1 dia.
-- Perfil salva nome, telefone, bio e foto em base64 no MySQL.
-- Conquistas sao calculadas a partir dos treinos e XP do usuario.
-- Dashboard so abre depois de login/cadastro real.
+- Perfil salva nome, telefone, bio e foto (reduzida para 256x256 no navegador).
+- LGPD: o usuario pode baixar todos os seus dados e excluir a conta pelo Perfil.
 
 ## API
 
@@ -79,11 +76,16 @@ npm start
 | POST | `/api/auth/register` | Cria conta |
 | POST | `/api/auth/login` | Autentica conta |
 | POST | `/api/auth/logout` | Encerra sessao |
-| GET | `/api/me` | Retorna usuario logado |
+| POST | `/api/auth/forgot-password` | Envia link de redefinicao de senha |
+| POST | `/api/auth/reset-password` | Define nova senha a partir do link |
+| GET | `/api/me` | Retorna perfil, treinos e conquistas |
 | PATCH | `/api/me` | Atualiza perfil, bio e foto |
-| GET | `/api/dashboard` | Retorna perfil, treinos e conquistas |
+| DELETE | `/api/me` | Exclui a conta (pede a senha) |
+| GET | `/api/me/export` | Exporta todos os dados do usuario (JSON) |
 | GET | `/api/workouts` | Lista treinos do usuario logado |
-| POST | `/api/workouts` | Cria treino para o usuario logado |
+| POST | `/api/workouts` | Cria treino |
+| PUT | `/api/workouts/:id` | Edita treino |
+| DELETE | `/api/workouts/:id` | Exclui treino |
 
 ## Scripts
 

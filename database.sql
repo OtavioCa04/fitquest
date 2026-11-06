@@ -1,3 +1,7 @@
+-- Referencia do schema atual. O servidor cria e atualiza o banco sozinho pelas
+-- migrations em src/migrations.ts; use este arquivo so para criar o banco na mao
+-- (phpMyAdmin, MySQL Workbench). A fonte da verdade sao as migrations.
+
 CREATE DATABASE IF NOT EXISTS fitquest CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE fitquest;
 
@@ -11,9 +15,9 @@ CREATE TABLE IF NOT EXISTS users (
   bio TEXT,
   avatar_data LONGTEXT,
   xp INT NOT NULL DEFAULT 0,
-  level INT NOT NULL DEFAULT 1,
-  streak INT NOT NULL DEFAULT 0,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  timezone VARCHAR(64) NOT NULL DEFAULT 'America/Sao_Paulo',
+  privacy_accepted_at TIMESTAMP NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS workouts (
@@ -31,9 +35,10 @@ CREATE TABLE IF NOT EXISTS workouts (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS sessions (
-  token CHAR(36) PRIMARY KEY,
+  token_hash CHAR(64) PRIMARY KEY,
   user_id INT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_sessions_user (user_id),
   CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -46,4 +51,13 @@ CREATE TABLE IF NOT EXISTS daily_mission_rewards (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_daily_mission_reward (user_id, mission_id, reward_date),
   CONSTRAINT fk_daily_mission_rewards_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash CHAR(64) PRIMARY KEY,
+  user_id INT NOT NULL,
+  expires_at DATETIME NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_password_resets_user (user_id),
+  CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
