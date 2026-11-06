@@ -32,7 +32,9 @@ function isRealDate(value: string) {
   return !Number.isNaN(parsed.getTime()) && formatDate(parsed) === value;
 }
 
-export function parseWorkoutInput(body: Record<string, unknown>, now = new Date()) {
+// `currentDate` e a data atual do treino quando ele esta sendo editado: manter a mesma data
+// e sempre permitido, mesmo que ela ja tenha saido da janela de dias retroativos.
+export function parseWorkoutInput(body: Record<string, unknown>, now = new Date(), currentDate?: string) {
   const intensity = requireString(body.intensity, "intensity") as Intensity;
   if (!INTENSITIES.includes(intensity)) throw new ValidationError("Intensidade invalida.");
 
@@ -45,7 +47,7 @@ export function parseWorkoutInput(body: Record<string, unknown>, now = new Date(
   const oldest = new Date(now);
   oldest.setDate(oldest.getDate() - MAX_BACKDATE_DAYS);
   if (date > today) throw new ValidationError("Nao e possivel cadastrar treinos no futuro.");
-  if (date < formatDate(oldest)) {
+  if (date !== currentDate && date < formatDate(oldest)) {
     throw new ValidationError(`So e possivel cadastrar treinos dos ultimos ${MAX_BACKDATE_DAYS} dias.`);
   }
 

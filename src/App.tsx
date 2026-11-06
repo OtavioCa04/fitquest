@@ -14,6 +14,7 @@ import {
   Plus,
   Shield,
   Target,
+  Trash2,
   Trophy,
   User,
   X,
@@ -482,10 +483,29 @@ function Shell({
 function HomeScreen({
   data,
   setScreen,
+  applyData,
+  onEdit,
 }: {
   data: DashboardData;
   setScreen: (screen: Screen) => void;
+  applyData: (data: DashboardData) => void;
+  onEdit: (workout: Workout) => void;
 }) {
+  const [error, setError] = useState("");
+
+  const remove = async (workout: Workout) => {
+    if (!window.confirm(`Excluir o treino de ${workout.type} (${workout.date})? O XP dele sera removido.`))
+      return;
+    try {
+      setError("");
+      applyData(
+        await api<DashboardData>(`/api/workouts/${workout.id}`, { method: "DELETE" }),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro ao excluir treino.");
+    }
+  };
+
   return (
     <Shell screen="home" setScreen={setScreen}>
       <section className="mb-10 rounded-3xl border border-[#353437] bg-[#1c1b1d] p-5">
@@ -506,6 +526,11 @@ function HomeScreen({
       </section>
 
       <h2 className="mb-6 text-4xl font-black uppercase">Ultimos treinos</h2>
+      {error && (
+        <p className="mb-5 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+          {error}
+        </p>
+      )}
       <div className="space-y-5">
         {data.workouts.length === 0 && (
           <p className="rounded-3xl bg-[#1c1b1d] p-8 text-center text-[#bacbb9]">
@@ -528,6 +553,20 @@ function HomeScreen({
               <p className="break-words text-lg font-black uppercase">
                 {workout.type} - {workout.detail}
               </p>
+              <div className="mt-2 flex gap-4 text-xs font-black uppercase tracking-widest">
+                <button
+                  onClick={() => onEdit(workout)}
+                  className="flex items-center gap-1 text-[#bacbb9] hover:text-[#00e676]"
+                >
+                  <Edit2 size={14} /> Editar
+                </button>
+                <button
+                  onClick={() => remove(workout)}
+                  className="flex items-center gap-1 text-[#bacbb9] hover:text-red-400"
+                >
+                  <Trash2 size={14} /> Excluir
+                </button>
+              </div>
             </div>
             <div className="text-center text-[#00e676]">
               <p className="text-xl font-black">+{workout.xp}</p>
@@ -905,17 +944,23 @@ function WorkoutScreen({
   data,
   applyData,
   setScreen,
+  editing = null,
 }: {
   data: DashboardData;
   applyData: (data: DashboardData) => void;
   setScreen: (screen: Screen) => void;
+  editing?: Workout | null;
 }) {
-  const [type, setType] = useState("");
-  const [detail, setDetail] = useState("");
-  const [date, setDate] = useState(formatDate(new Date()));
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
-  const [intensity, setIntensity] = useState<Intensity>("Moderado");
+  const [type, setType] = useState(editing?.type ?? "");
+  const [detail, setDetail] = useState(
+    editing && editing.detail !== editing.intensity ? editing.detail : "",
+  );
+  const [date, setDate] = useState(editing?.date ?? formatDate(new Date()));
+  const [startTime, setStartTime] = useState(editing?.startTime ?? "");
+  const [endTime, setEndTime] = useState(editing?.endTime ?? "");
+  const [intensity, setIntensity] = useState<Intensity>(
+    editing?.intensity ?? "Moderado",
+  );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const workoutTypes = [
@@ -974,8 +1019,10 @@ function WorkoutScreen({
     try {
       setError("");
       setLoading(true);
-      const result = await api<WorkoutResponse>("/api/workouts", {
-        method: "POST",
+      const result = await api<DashboardData>(
+        editing ? `/api/workouts/${editing.id}` : "/api/workouts",
+        {
+        method: editing ? "PUT" : "POST",
         body: JSON.stringify({
           type,
           detail,
@@ -984,7 +1031,8 @@ function WorkoutScreen({
           endTime,
           intensity,
         }),
-      });
+        },
+      );
       applyData(result);
       setType("");
       setDetail("");
@@ -993,7 +1041,7 @@ function WorkoutScreen({
       setScreen("home");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Erro ao cadastrar treino.",
+        err instanceof Error ? err.message : "Erro ao salvar treino.",
       );
     } finally {
       setLoading(false);
@@ -1005,7 +1053,7 @@ function WorkoutScreen({
       <div className="mb-6 flex items-start gap-4">
         <Logo small />
         <h2 className="text-4xl font-black uppercase text-[#75ff9e]">
-          Cadastrar novo treino
+          {editing ? "Editar treino" : "Cadastrar novo treino"}
         </h2>
       </div>
       <section className="rounded-3xl bg-[#19191c] p-6 shadow-2xl">
@@ -1070,8 +1118,20 @@ function WorkoutScreen({
             </p>
           )}
           <Button onClick={save} disabled={loading}>
-            {loading ? "SALVANDO..." : "CADASTRAR TREINO"}
+            {loading
+              ? "SALVANDO..."
+              : editing
+                ? "SALVAR ALTERACOES"
+                : "CADASTRAR TREINO"}
           </Button>
+          {editing && (
+            <button
+              onClick={() => setScreen("home")}
+              className="w-full py-2 text-center font-black uppercase tracking-[0.16em] text-[#bacbb9]"
+            >
+              Cancelar
+            </button>
+          )}
         </div>
       </section>
     </Shell>
@@ -1220,6 +1280,13 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>("login");
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+
+  // Qualquer navegacao normal sai do modo de edicao de treino.
+  const navigate = (next: Screen) => {
+    setEditingWorkout(null);
+    setScreen(next);
+  };
 
   useEffect(() => {
     if (!token()) {
@@ -1284,15 +1351,17 @@ export default function App() {
   };
 
   if (screen === "achievements")
-    return <AchievementsScreen data={syncedData} setScreen={setScreen} />;
+    return <AchievementsScreen data={syncedData} setScreen={navigate} />;
   if (screen === "missions")
-    return <MissionsScreen data={syncedData} setScreen={setScreen} />;
+    return <MissionsScreen data={syncedData} setScreen={navigate} />;
   if (screen === "workout")
     return (
       <WorkoutScreen
+        key={editingWorkout?.id ?? "new"}
         data={syncedData}
         applyData={setData}
-        setScreen={setScreen}
+        setScreen={navigate}
+        editing={editingWorkout}
       />
     );
   if (screen === "profile")
@@ -1301,8 +1370,18 @@ export default function App() {
         data={syncedData}
         applyData={setData}
         logout={logout}
-        setScreen={setScreen}
+        setScreen={navigate}
       />
     );
-  return <HomeScreen data={syncedData} setScreen={setScreen} />;
+  return (
+    <HomeScreen
+      data={syncedData}
+      setScreen={navigate}
+      applyData={setData}
+      onEdit={(workout) => {
+        setEditingWorkout(workout);
+        setScreen("workout");
+      }}
+    />
+  );
 }
