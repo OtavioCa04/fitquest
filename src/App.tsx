@@ -20,7 +20,7 @@ import {
   Zap,
   Route,
 } from "lucide-react";
-import { buildDailyMissions } from "./achievements";
+import { buildDailyMissions, formatDate } from "./achievements";
 import {
   Achievement,
   DashboardData,
@@ -912,7 +912,7 @@ function WorkoutScreen({
 }) {
   const [type, setType] = useState("");
   const [detail, setDetail] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(formatDate(new Date()));
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [intensity, setIntensity] = useState<Intensity>("Moderado");

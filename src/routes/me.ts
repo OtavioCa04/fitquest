@@ -2,10 +2,7 @@ import express from "express";
 import { pool } from "../db";
 import { dashboardPayload } from "../dto";
 import { authRequired } from "../middleware";
-
-function optionalString(value: unknown) {
-  return typeof value === "string" ? value.trim() : "";
-}
+import { optionalString } from "../validation";
 
 export const meRouter = express.Router();
 

@@ -51,18 +51,12 @@ export function totalWorkoutKm(
 
 export function calculateStreak(workouts: WorkoutRow[]) {
   const dates = new Set(workouts.map((workout) => formatDate(workout.date)));
-  let cursor = new Date();
-  let streak = 0;
+  const cursor = new Date();
+  // O dia de hoje ainda pode ganhar treino: a sequencia so quebra se ontem tambem ficou vazio.
+  if (!dates.has(formatDate(cursor))) cursor.setDate(cursor.getDate() - 1);
 
-  for (let i = 0; i < 365; i += 1) {
-    const key = cursor.toISOString().slice(0, 10);
-    if (!dates.has(key)) {
-      if (streak === 0) {
-        cursor.setDate(cursor.getDate() - 1);
-        continue;
-      }
-      break;
-    }
+  let streak = 0;
+  while (dates.has(formatDate(cursor))) {
     streak += 1;
     cursor.setDate(cursor.getDate() - 1);
   }

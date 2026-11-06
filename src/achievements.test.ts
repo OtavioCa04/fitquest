@@ -39,6 +39,27 @@ describe("calculateStreak", () => {
     expect(calculateStreak([workout("2026-06-04"), workout("2026-06-05")])).toBe(2);
     vi.useRealTimers();
   });
+
+  it("keeps the streak when the last workout was yesterday", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-05T12:00:00"));
+    expect(calculateStreak([workout("2026-06-03"), workout("2026-06-04")])).toBe(2);
+    vi.useRealTimers();
+  });
+
+  it("returns 0 when the last workout was before yesterday", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-05T12:00:00"));
+    expect(calculateStreak([workout("2026-03-01"), workout("2026-03-02"), workout("2026-06-03")])).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it("uses the local date late at night", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-05T23:30:00"));
+    expect(calculateStreak([workout("2026-06-05")])).toBe(1);
+    vi.useRealTimers();
+  });
 });
 
 describe("buildAchievements", () => {

@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { getBearerToken } from "./auth";
 import { getUserById, pool } from "./db";
 import type { AuthenticatedHandler, UserRow } from "./server-types";
+import { asyncHandler } from "./validation";
 
 export async function getCurrentUser(req: Request): Promise<UserRow | null> {
   const token = getBearerToken(req);
@@ -19,12 +20,12 @@ export async function getCurrentUser(req: Request): Promise<UserRow | null> {
 }
 
 export function authRequired(handler: AuthenticatedHandler) {
-  return async (req: Request, res: Response) => {
+  return asyncHandler(async (req: Request, res: Response) => {
     const user = await getCurrentUser(req);
     if (!user) {
       res.status(401).json({ error: "Voce precisa fazer login." });
       return;
     }
     await handler(req, res, user);
-  };
+  });
 }
