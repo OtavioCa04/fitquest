@@ -6,7 +6,7 @@ App funcional com React, Vite, Express e MySQL.
 
 Pre-requisitos:
 
-- Node.js 18+
+- Node.js 20+
 - MySQL ligado em `localhost:3306`
 
 Instale as dependencias:
@@ -39,6 +39,20 @@ http://localhost:3000
 ```
 
 O servidor cria automaticamente o banco `fitquest` e as tabelas `users` e `workouts`. Se quiser criar manualmente no phpMyAdmin ou MySQL Workbench, use o arquivo `database.sql`.
+
+## Producao
+
+```bash
+npm install
+npm run build
+npm start
+```
+
+`npm start` roda com `NODE_ENV=production` e serve o front-end ja compilado de `dist/`. Em hospedagens como Render ou Railway, configure:
+
+- **Build command:** `npm install && npm run build`
+- **Start command:** `npm start`
+- **Variaveis:** as do `.env.example`, com `TRUST_PROXY=1` (a hospedagem fica na frente do app como proxy) e os dados do MySQL gerenciado.
 
 ## Funcionalidades
 

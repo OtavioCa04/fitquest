@@ -2,7 +2,6 @@ import dotenv from "dotenv";
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
-import { createServer as createViteServer } from "vite";
 import { DB_NAME, initDatabase, pool } from "./src/db";
 import { authRouter } from "./src/routes/auth";
 import { meRouter } from "./src/routes/me";
@@ -21,6 +20,10 @@ async function startServer() {
   await initDatabase();
 
   const app = express();
+  // Atras de um proxy (Render, Railway, Nginx) o IP real vem do X-Forwarded-For;
+  // sem isso o rate limit enxerga todos os usuarios com o IP do proxy.
+  const trustProxy = Number(process.env.TRUST_PROXY || 0);
+  if (trustProxy > 0) app.set("trust proxy", trustProxy);
   app.use(express.json({ limit: "12mb" }));
 
   app.get("/api/health", asyncHandler(async (_req, res) => {
@@ -37,6 +40,7 @@ async function startServer() {
   app.use("/api", errorHandler);
 
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
