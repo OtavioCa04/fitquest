@@ -157,6 +157,26 @@ export const migrations: Migration[] = [
       `);
     },
   },
+  {
+    id: "007_push_reminders",
+    up: async (connection, database) => {
+      await connection.query(`
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          user_id INT NOT NULL,
+          endpoint VARCHAR(500) NOT NULL,
+          p256dh VARCHAR(200) NOT NULL,
+          auth VARCHAR(100) NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_push_endpoint (endpoint),
+          INDEX idx_push_user (user_id),
+          CONSTRAINT fk_push_subscriptions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      // Dia (no fuso do usuario) do ultimo lembrete enviado, para mandar no maximo 1 por dia.
+      await addColumnIfMissing(connection, database, "users", "last_reminder_date", "last_reminder_date DATE NULL");
+    },
+  },
 ];
 
 export async function runMigrations(pool: mysql.Pool, database: string) {

@@ -52,6 +52,16 @@ export function todayInTimezone(timezone: string, now = new Date()) {
 }
 
 // Soma dias a uma data YYYY-MM-DD sem passar por fuso horario.
+// Hora local (0-23) do usuario, para o lembrete de sequencia.
+export function hourInTimezone(timezone: string, now = new Date()) {
+  const hour = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone,
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).format(now);
+  return Number(hour);
+}
+
 export function addDays(date: string, days: number) {
   const cursor = new Date(`${date}T00:00:00Z`);
   cursor.setUTCDate(cursor.getUTCDate() + days);

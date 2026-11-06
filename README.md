@@ -52,7 +52,9 @@ npm start
 
 - **Build command:** `npm install && npm run build`
 - **Start command:** `npm start`
-- **Variaveis:** as do `.env.example`, com `TRUST_PROXY=1` (a hospedagem fica na frente do app como proxy), `APP_URL` com o endereco publico, `RESEND_API_KEY`/`MAIL_FROM` para os emails e os dados do MySQL gerenciado.
+- **Variaveis:** as do `.env.example`, com `TRUST_PROXY=1` (a hospedagem fica na frente do app como proxy), `APP_URL` com o endereco publico, `RESEND_API_KEY`/`MAIL_FROM` para os emails, `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` para os lembretes (gere com `npx web-push generate-vapid-keys`) e os dados do MySQL gerenciado.
+
+O app precisa de HTTPS em producao para poder ser instalado e mandar notificacoes (em `localhost` funciona sem).
 
 ## Funcionalidades
 
@@ -67,6 +69,9 @@ npm start
 - Dias de treino contam datas unicas: varios treinos no mesmo dia contam como 1 dia.
 - Perfil salva nome, telefone, bio e foto (reduzida para 256x256 no navegador).
 - LGPD: o usuario pode baixar todos os seus dados e excluir a conta pelo Perfil.
+- Home mostra um calendario das ultimas 16 semanas, com a intensidade de treinos por dia.
+- PWA: o app pode ser instalado no celular e mostra uma tela propria quando esta sem internet.
+- Lembrete de sequencia: com as chaves VAPID configuradas, quem ativar no Perfil recebe uma notificacao (as `REMINDER_HOUR`, padrao 20h no fuso do usuario) se tiver sequencia e ainda nao tiver treinado no dia. No maximo 1 por dia.
 
 ## API
 
@@ -86,6 +91,10 @@ npm start
 | POST | `/api/workouts` | Cria treino |
 | PUT | `/api/workouts/:id` | Edita treino |
 | DELETE | `/api/workouts/:id` | Exclui treino |
+| GET | `/api/push/config` | Chave publica VAPID e horario do lembrete |
+| POST | `/api/push/subscribe` | Ativa lembretes neste aparelho |
+| POST | `/api/push/unsubscribe` | Desativa lembretes neste aparelho |
+| POST | `/api/push/test` | Envia uma notificacao de teste |
 
 ## Scripts
 

@@ -22,6 +22,9 @@ import {
   Route,
 } from "lucide-react";
 import { buildDailyMissions, formatDate, todayInTimezone } from "./achievements";
+import { api, clearToken, saveToken, token, UNAUTHORIZED_EVENT } from "./api";
+import { ReminderSettings } from "./components/ReminderSettings";
+import { disablePush } from "./pwa";
 import { WorkoutHeatmap } from "./components/WorkoutHeatmap";
 import {
   Achievement,
@@ -43,23 +46,9 @@ type Screen =
 type AuthResponse = DashboardData & { token: string };
 type WorkoutResponse = DashboardData & { workout: Workout };
 
-const TOKEN_KEY = "fitquest_token";
-const UNAUTHORIZED_EVENT = "fitquest:unauthorized";
 const defaultAvatar =
   "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=400&q=80";
 const logoSrc = "/logo.png";
-
-function token() {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-function saveToken(value: string) {
-  localStorage.setItem(TOKEN_KEY, value);
-}
-
-function clearToken() {
-  localStorage.removeItem(TOKEN_KEY);
-}
 
 function passwordChecks(password: string) {
   return [
@@ -72,32 +61,6 @@ function passwordChecks(password: string) {
 
 function passwordIsStrong(password: string) {
   return passwordChecks(password).every((check) => check.valid);
-}
-
-async function api<T>(url: string, options: RequestInit = {}) {
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      // O servidor usa o fuso do navegador para saber quando o "dia" do usuario vira.
-      "X-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone,
-      ...(token() ? { Authorization: `Bearer ${token()}` } : {}),
-      ...options.headers,
-    },
-  });
-
-  if (response.status === 401) {
-    clearToken();
-    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
-  }
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    throw new Error(data.error || "Erro na requisicao.");
-  }
-
-  if (response.status === 204) return null as T;
-  return response.json() as Promise<T>;
 }
 
 const AVATAR_SIZE = 256;
@@ -1667,8 +1630,9 @@ function ProfileScreen({
         </Button>
       </div>
 
-      <AccountDataSection onDeleted={onAccountDeleted} />
+      <ReminderSettings />
 
+      <AccountDataSection onDeleted={onAccountDeleted} />
 
       <div className="mt-8 grid grid-cols-2 gap-5">
         <div className="rounded-3xl border-l-4 border-[#00e676] bg-[#1c1b1d] p-6">
@@ -1731,6 +1695,8 @@ export default function App() {
   }, []);
 
   const logout = async () => {
+    // Para de mandar lembretes desta conta para este aparelho.
+    await disablePush().catch(() => null);
     await api("/api/auth/logout", { method: "POST" }).catch(() => null);
     clearToken();
     setData(null);
