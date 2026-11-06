@@ -12,6 +12,7 @@ export type UserRow = {
   avatar_data: string | null;
   xp: number;
   timezone: string;
+  privacy_accepted_at: Date | null;
   password_hash: string;
   created_at: Date;
 };

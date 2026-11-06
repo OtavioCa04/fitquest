@@ -134,6 +134,13 @@ export const migrations: Migration[] = [
       );
     },
   },
+  {
+    // LGPD: registra quando o usuario aceitou a politica de privacidade (NULL = conta anterior ao aceite).
+    id: "005_privacy_consent",
+    up: async (connection, database) => {
+      await addColumnIfMissing(connection, database, "users", "privacy_accepted_at", "privacy_accepted_at TIMESTAMP NULL");
+    },
+  },
 ];
 
 export async function runMigrations(pool: mysql.Pool, database: string) {

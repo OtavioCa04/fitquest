@@ -1,8 +1,11 @@
 import express from "express";
+import type mysql from "mysql2/promise";
+import { verifyPassword } from "../auth";
 import { pool } from "../db";
-import { dashboardPayload } from "../dto";
+import { dashboardPayload, workoutDto } from "../dto";
 import { authRequired } from "../middleware";
-import { optionalString } from "../validation";
+import type { WorkoutRow } from "../server-types";
+import { optionalString, requireString } from "../validation";
 
 // O front-end envia a foto ja reduzida para 256x256 (~40 KB); 300 KB de base64 e folga suficiente.
 const MAX_AVATAR_CHARS = 300_000;
@@ -40,4 +43,53 @@ meRouter.patch("/", authRequired(async (req, res, user) => {
 
   const updatedUser = { ...user, name, phone, bio, avatar_data: avatarData || user.avatar_data || "" };
   res.json(await dashboardPayload(updatedUser));
+}));
+
+// LGPD (art. 18): o titular pode obter uma copia de todos os dados que guardamos sobre ele.
+meRouter.get("/export", authRequired(async (_req, res, user) => {
+  const [workouts] = await pool.query<mysql.RowDataPacket[]>(
+    "SELECT * FROM workouts WHERE user_id = ? ORDER BY date, id",
+    [user.id]
+  );
+  const [rewards] = await pool.query<mysql.RowDataPacket[]>(
+    "SELECT mission_id, reward_date, xp, created_at FROM daily_mission_rewards WHERE user_id = ? ORDER BY reward_date",
+    [user.id]
+  );
+  const [sessions] = await pool.query<mysql.RowDataPacket[]>(
+    "SELECT created_at FROM sessions WHERE user_id = ? ORDER BY created_at",
+    [user.id]
+  );
+
+  res.setHeader("Content-Disposition", `attachment; filename="fitquest-meus-dados.json"`);
+  res.json({
+    exportedAt: new Date().toISOString(),
+    account: {
+      name: user.name,
+      username: user.username,
+      email: user.email,
+      phone: user.phone || "",
+      bio: user.bio || "",
+      avatarData: user.avatar_data || "",
+      xp: user.xp,
+      timezone: user.timezone,
+      createdAt: user.created_at,
+      privacyAcceptedAt: user.privacy_accepted_at,
+    },
+    workouts: (workouts as WorkoutRow[]).map(workoutDto),
+    missionRewards: rewards,
+    activeSessions: sessions.map((session) => ({ createdAt: session.created_at })),
+  });
+}));
+
+// LGPD (art. 18, VI): exclusao da conta. Pede a senha para evitar exclusao por sessao esquecida aberta.
+// As tabelas filhas (treinos, sessoes, recompensas) usam ON DELETE CASCADE.
+meRouter.delete("/", authRequired(async (req, res, user) => {
+  const password = requireString(req.body?.password, "password");
+  if (!verifyPassword(password, user.password_hash)) {
+    res.status(403).json({ error: "Senha incorreta." });
+    return;
+  }
+
+  await pool.query("DELETE FROM users WHERE id = ?", [user.id]);
+  res.status(204).send();
 }));

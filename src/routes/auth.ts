@@ -44,6 +44,9 @@ authRouter.post("/register", authLimiter, asyncHandler(async (req, res) => {
   const email = requireString(req.body.email, "email", 5).toLowerCase();
   const password = requireString(req.body.password, "password", 6);
   validatePassword(password);
+  if (req.body.acceptedPrivacy !== true) {
+    throw new ValidationError("Voce precisa aceitar a Politica de Privacidade para criar a conta.");
+  }
 
   const [existing] = await pool.query<mysql.RowDataPacket[]>(
     "SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1",
@@ -58,7 +61,7 @@ authRouter.post("/register", authLimiter, asyncHandler(async (req, res) => {
   let insertId: number;
   try {
     const [result] = await pool.query<mysql.ResultSetHeader>(
-      "INSERT INTO users (name, username, email, password_hash, bio) VALUES (?, ?, ?, ?, ?)",
+      "INSERT INTO users (name, username, email, password_hash, bio, privacy_accepted_at) VALUES (?, ?, ?, ?, ?, NOW())",
       [name, username, email, hashPassword(password), "Nova jornada FitQuest iniciada."]
     );
     insertId = result.insertId;

@@ -296,6 +296,70 @@ function SelectField({
   );
 }
 
+// RASCUNHO: revise com quem for responsavel juridico antes do lancamento e
+// preencha os campos entre colchetes.
+const PRIVACY_SECTIONS = [
+  {
+    title: "Quem somos",
+    body: "O FitQuest e operado por [NOME DO RESPONSAVEL / EMPRESA, CNPJ]. Duvidas ou pedidos sobre seus dados: [EMAIL DE CONTATO].",
+  },
+  {
+    title: "Dados que coletamos",
+    body: "Nome, nome de usuario, email e senha (guardada apenas como hash) no cadastro. Telefone, bio e foto, se voce preencher no perfil. Treinos que voce registra (tipo, data, horario, intensidade e detalhes), XP e recompensas de missoes. Fuso horario do seu navegador, para calcular o seu dia.",
+  },
+  {
+    title: "Para que usamos",
+    body: "Somente para fazer o app funcionar: manter sua conta, calcular XP, sequencias, missoes e conquistas, e mostrar seu historico. Nao vendemos nem compartilhamos seus dados com anunciantes.",
+  },
+  {
+    title: "Onde ficam",
+    body: "Em servidores de [PROVEDOR DE HOSPEDAGEM / REGIAO]. O acesso e protegido por senha e as sessoes expiram em 30 dias.",
+  },
+  {
+    title: "Seus direitos (LGPD)",
+    body: "Voce pode, a qualquer momento, no seu Perfil: baixar uma copia de todos os seus dados e excluir sua conta, o que apaga definitivamente seus dados e treinos. Para outros pedidos (correcao, informacoes sobre o tratamento), escreva para [EMAIL DE CONTATO].",
+  },
+  {
+    title: "Alteracoes",
+    body: "Se esta politica mudar, avisaremos no app. Ultima atualizacao: [DATA].",
+  },
+];
+
+function PrivacyModal({ onClose }: { onClose: () => void }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center"
+      onClick={onClose}
+    >
+      <section
+        className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-3xl border border-[#353437] bg-[#19191c] p-6 text-white"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <h2 className="text-2xl font-black uppercase text-[#75ff9e]">
+            Politica de Privacidade
+          </h2>
+          <button onClick={onClose} aria-label="Fechar" className="text-[#bacbb9]">
+            <X />
+          </button>
+        </div>
+        <div className="space-y-4">
+          {PRIVACY_SECTIONS.map((section) => (
+            <div key={section.title}>
+              <h3 className="font-black uppercase tracking-wider text-[#00e676]">
+                {section.title}
+              </h3>
+              <p className="mt-1 text-sm leading-relaxed text-[#d7ded2]">
+                {section.body}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function AuthScreen({
   mode,
   onMode,
@@ -312,6 +376,8 @@ function AuthScreen({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -323,10 +389,12 @@ function AuthScreen({
         throw new Error("A senha ainda nao atende todos os requisitos.");
       if (mode === "register" && password !== confirmPassword)
         throw new Error("As senhas nao conferem.");
+      if (mode === "register" && !acceptedPrivacy)
+        throw new Error("Aceite a Politica de Privacidade para continuar.");
       const body =
         mode === "login"
           ? { identifier: username || email, password }
-          : { name, email, username, password };
+          : { name, email, username, password, acceptedPrivacy };
       const data = await api<AuthResponse>(`/api/auth/${mode}`, {
         method: "POST",
         body: JSON.stringify(body),
@@ -413,6 +481,31 @@ function AuthScreen({
               placeholder="********"
             />
           )}
+          {mode === "register" && (
+            <label className="flex items-start gap-3 px-2 text-sm text-[#d7ded2]">
+              <input
+                type="checkbox"
+                checked={acceptedPrivacy}
+                onChange={(event) => setAcceptedPrivacy(event.target.checked)}
+                className="mt-1 h-5 w-5 accent-[#00e676]"
+              />
+              <span>
+                Li e aceito a{" "}
+                <button
+                  type="button"
+                  onClick={() => setShowPrivacy(true)}
+                  className="font-black text-[#00e676] underline"
+                >
+                  Politica de Privacidade
+                </button>
+              </span>
+            </label>
+          )}
+          {error && (
+            <p className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+              {error}
+            </p>
+          )}
           <Button onClick={submit} disabled={loading}>
             {loading
               ? "AGUARDE..."
@@ -431,6 +524,7 @@ function AuthScreen({
           </button>
         </div>
       </section>
+      {showPrivacy && <PrivacyModal onClose={() => setShowPrivacy(false)} />}
     </main>
   );
 }
@@ -1167,15 +1261,118 @@ function WorkoutScreen({
   );
 }
 
+function AccountDataSection({ onDeleted }: { onDeleted: () => void }) {
+  const [showPrivacy, setShowPrivacy] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const download = async () => {
+    try {
+      setError("");
+      const exported = await api<unknown>("/api/me/export");
+      const blob = new Blob([JSON.stringify(exported, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "fitquest-meus-dados.json";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro ao exportar dados.");
+    }
+  };
+
+  const deleteAccount = async () => {
+    try {
+      setError("");
+      setBusy(true);
+      await api("/api/me", {
+        method: "DELETE",
+        body: JSON.stringify({ password }),
+      });
+      onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erro ao excluir conta.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="mt-8 rounded-3xl border border-[#353437] bg-[#1c1b1d] p-5">
+      <h3 className="mb-4 font-black uppercase tracking-widest text-[#d7ded2]">
+        Seus dados
+      </h3>
+      <div className="space-y-3 text-sm font-black uppercase tracking-widest">
+        <button onClick={download} className="block text-[#00e676]">
+          Baixar meus dados
+        </button>
+        <button onClick={() => setShowPrivacy(true)} className="block text-[#00e676]">
+          Politica de privacidade
+        </button>
+        {!confirmingDelete && (
+          <button
+            onClick={() => setConfirmingDelete(true)}
+            className="block text-red-400"
+          >
+            Excluir minha conta
+          </button>
+        )}
+      </div>
+      {confirmingDelete && (
+        <div className="mt-5 space-y-4 rounded-2xl border border-red-500/30 bg-red-500/5 p-4">
+          <p className="text-sm text-red-100">
+            Isso apaga definitivamente sua conta, treinos, XP e conquistas. Nao da
+            para desfazer. Digite sua senha para confirmar.
+          </p>
+          <PasswordField
+            label="Senha"
+            value={password}
+            onChange={setPassword}
+            visible={showPassword}
+            onToggle={() => setShowPassword((value) => !value)}
+            placeholder="********"
+          />
+          <Button onClick={deleteAccount} disabled={busy || !password} danger>
+            {busy ? "EXCLUINDO..." : "EXCLUIR DEFINITIVAMENTE"}
+          </Button>
+          <button
+            onClick={() => {
+              setConfirmingDelete(false);
+              setPassword("");
+            }}
+            className="w-full text-center text-sm font-black uppercase tracking-widest text-[#bacbb9]"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+          {error}
+        </p>
+      )}
+      {showPrivacy && <PrivacyModal onClose={() => setShowPrivacy(false)} />}
+    </section>
+  );
+}
+
 function ProfileScreen({
   data,
   applyData,
   logout,
+  onAccountDeleted,
   setScreen,
 }: {
   data: DashboardData;
   applyData: (data: DashboardData) => void;
   logout: () => void;
+  onAccountDeleted: () => void;
   setScreen: (screen: Screen) => void;
 }) {
   const [name, setName] = useState(data.user.name);
@@ -1294,6 +1491,9 @@ function ProfileScreen({
         </Button>
       </div>
 
+      <AccountDataSection onDeleted={onAccountDeleted} />
+
+
       <div className="mt-8 grid grid-cols-2 gap-5">
         <div className="rounded-3xl border-l-4 border-[#00e676] bg-[#1c1b1d] p-6">
           <p className="font-black uppercase tracking-widest text-[#d7ded2]">
@@ -1409,6 +1609,11 @@ export default function App() {
         data={syncedData}
         applyData={setData}
         logout={logout}
+        onAccountDeleted={() => {
+          clearToken();
+          setData(null);
+          navigate("login");
+        }}
         setScreen={navigate}
       />
     );
