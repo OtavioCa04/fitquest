@@ -9,8 +9,10 @@ export interface UserAccount {
   bio: string;
   avatarData: string;
   xp: number;
+  xpBalance: number;
   level: number;
   streak: number;
+  streakFreezes: number;
   totalWorkouts: number;
   achievementsCount: number;
   maxXp: number;
@@ -44,4 +46,6 @@ export interface DashboardData {
   user: UserAccount;
   workouts: Workout[];
   achievements: Achievement[];
+  frozenDates: string[];
+  shop: { freezeCost: number; maxFreezes: number };
 }

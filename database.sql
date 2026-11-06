@@ -18,7 +18,9 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   timezone VARCHAR(64) NOT NULL DEFAULT 'America/Sao_Paulo',
   privacy_accepted_at TIMESTAMP NULL,
-  last_reminder_date DATE NULL
+  last_reminder_date DATE NULL,
+  streak_freezes INT NOT NULL DEFAULT 0,
+  xp_spent INT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS workouts (
@@ -73,4 +75,12 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   UNIQUE KEY uq_push_endpoint (endpoint),
   INDEX idx_push_user (user_id),
   CONSTRAINT fk_push_subscriptions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS streak_freeze_days (
+  user_id INT NOT NULL,
+  date DATE NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, date),
+  CONSTRAINT fk_streak_freeze_days_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

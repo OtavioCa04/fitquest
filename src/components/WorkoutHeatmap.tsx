@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CalendarDays } from "lucide-react";
-import { buildHeatmap, HeatmapDay, heatmapSummary } from "../heatmap";
+import { buildHeatmap, HEATMAP_WEEKS, HeatmapDay, heatmapSummary } from "../heatmap";
 import type { Workout } from "../types";
 
 const LEVEL_CLASSES = [
@@ -22,13 +22,26 @@ function formatDay(date: string, options: Intl.DateTimeFormatOptions) {
 
 function describeDay(day: HeatmapDay) {
   const label = formatDay(day.date, { weekday: "short", day: "numeric", month: "short" });
-  if (day.count === 0) return `${label}: sem treino`;
+  if (day.count === 0) return day.frozen ? `${label}: sequencia protegida` : `${label}: sem treino`;
   const workouts = day.count === 1 ? "1 treino" : `${day.count} treinos`;
   return `${label}: ${workouts}, +${day.xp} XP`;
 }
 
-export function WorkoutHeatmap({ workouts, today }: { workouts: Workout[]; today: string }) {
-  const columns = useMemo(() => buildHeatmap(workouts, today), [workouts, today]);
+const FROZEN_CLASS = "bg-[#7fd8ff]/60";
+
+export function WorkoutHeatmap({
+  workouts,
+  frozenDates = [],
+  today,
+}: {
+  workouts: Workout[];
+  frozenDates?: string[];
+  today: string;
+}) {
+  const columns = useMemo(
+    () => buildHeatmap(workouts, today, HEATMAP_WEEKS, frozenDates),
+    [workouts, today, frozenDates],
+  );
   const summary = heatmapSummary(columns);
   const [selected, setSelected] = useState<HeatmapDay | null>(null);
 
@@ -80,7 +93,11 @@ export function WorkoutHeatmap({ workouts, today }: { workouts: Workout[]; today
                   aria-label={day.future ? undefined : describeDay(day)}
                   onClick={() => setSelected(day)}
                   className={`aspect-square w-full rounded-[3px] ${
-                    day.future ? "invisible" : LEVEL_CLASSES[day.level]
+                    day.future
+                      ? "invisible"
+                      : day.count === 0 && day.frozen
+                        ? FROZEN_CLASS
+                        : LEVEL_CLASSES[day.level]
                   } ${
                     selected?.date === day.date
                       ? "ring-2 ring-[#ffdb3c]"

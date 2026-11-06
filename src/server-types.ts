@@ -13,6 +13,8 @@ export type UserRow = {
   xp: number;
   timezone: string;
   privacy_accepted_at: Date | null;
+  streak_freezes: number;
+  xp_spent: number;
   password_hash: string;
   created_at: Date;
 };

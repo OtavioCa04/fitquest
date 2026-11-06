@@ -69,6 +69,7 @@ O app precisa de HTTPS em producao para poder ser instalado e mandar notificacoe
 - Dias de treino contam datas unicas: varios treinos no mesmo dia contam como 1 dia.
 - Perfil salva nome, telefone, bio e foto (reduzida para 256x256 no navegador).
 - LGPD: o usuario pode baixar todos os seus dados e excluir a conta pelo Perfil.
+- Protecao de sequencia: custa 300 XP do saldo (o level nao cai), maximo de 2 guardadas. Se o usuario perde dias e tem protecoes suficientes para cobrir o buraco, elas sao usadas automaticamente e a sequencia continua.
 - Home mostra um calendario das ultimas 16 semanas, com a intensidade de treinos por dia.
 - PWA: o app pode ser instalado no celular e mostra uma tela propria quando esta sem internet.
 - Lembrete de sequencia: com as chaves VAPID configuradas, quem ativar no Perfil recebe uma notificacao (as `REMINDER_HOUR`, padrao 20h no fuso do usuario) se tiver sequencia e ainda nao tiver treinado no dia. No maximo 1 por dia.
@@ -87,6 +88,7 @@ O app precisa de HTTPS em producao para poder ser instalado e mandar notificacoe
 | PATCH | `/api/me` | Atualiza perfil, bio e foto |
 | DELETE | `/api/me` | Exclui a conta (pede a senha) |
 | GET | `/api/me/export` | Exporta todos os dados do usuario (JSON) |
+| POST | `/api/me/streak-freeze` | Compra uma protecao de sequencia com XP |
 | GET | `/api/workouts` | Lista treinos do usuario logado |
 | POST | `/api/workouts` | Cria treino |
 | PUT | `/api/workouts/:id` | Edita treino |

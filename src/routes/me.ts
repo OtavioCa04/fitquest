@@ -1,7 +1,8 @@
 import express from "express";
 import type mysql from "mysql2/promise";
 import { verifyPassword } from "../auth";
-import { pool } from "../db";
+import { getUserById, pool } from "../db";
+import { buyStreakFreeze, getFrozenDates } from "../streak-freeze";
 import { dashboardPayload, workoutDto } from "../dto";
 import { authRequired } from "../middleware";
 import type { WorkoutRow } from "../server-types";
@@ -45,6 +46,13 @@ meRouter.patch("/", authRequired(async (req, res, user) => {
   res.json(await dashboardPayload(updatedUser));
 }));
 
+meRouter.post("/streak-freeze", authRequired(async (_req, res, user) => {
+  await buyStreakFreeze(user.id);
+  const updatedUser = await getUserById(user.id);
+  if (!updatedUser) throw new Error("Usuario nao encontrado.");
+  res.json(await dashboardPayload(updatedUser));
+}));
+
 // LGPD (art. 18): o titular pode obter uma copia de todos os dados que guardamos sobre ele.
 meRouter.get("/export", authRequired(async (_req, res, user) => {
   const [workouts] = await pool.query<mysql.RowDataPacket[]>(
@@ -71,12 +79,15 @@ meRouter.get("/export", authRequired(async (_req, res, user) => {
       bio: user.bio || "",
       avatarData: user.avatar_data || "",
       xp: user.xp,
+      xpSpent: user.xp_spent,
+      streakFreezes: user.streak_freezes,
       timezone: user.timezone,
       createdAt: user.created_at,
       privacyAcceptedAt: user.privacy_accepted_at,
     },
     workouts: (workouts as WorkoutRow[]).map(workoutDto),
     missionRewards: rewards,
+    streakFreezeDays: await getFrozenDates(pool, user.id),
     activeSessions: sessions.map((session) => ({ createdAt: session.created_at })),
   });
 }));

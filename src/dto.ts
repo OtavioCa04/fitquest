@@ -7,8 +7,9 @@ import {
   formatTime,
   todayInTimezone,
 } from "./achievements";
-import { getUserWorkouts } from "./db";
+import { getUserById, getUserWorkouts, pool } from "./db";
 import type { UserRow, WorkoutRow } from "./server-types";
+import { FREEZE_COST, MAX_FREEZES, getFrozenDates, settleStreakFreezes } from "./streak-freeze";
 
 export function userToday(user: Pick<UserRow, "timezone">) {
   return todayInTimezone(user.timezone || DEFAULT_TIMEZONE);
@@ -28,7 +29,12 @@ export function workoutDto(workout: WorkoutRow) {
   };
 }
 
-export function userDto(user: UserRow, workouts: WorkoutRow[]) {
+// Dias protegidos contam como dias ativos so para a sequencia.
+export function streakWithFreezes(workouts: Pick<WorkoutRow, "date">[], frozenDates: string[], today: string) {
+  return calculateStreak([...workouts, ...frozenDates.map((date) => ({ date }))], today);
+}
+
+export function userDto(user: UserRow, workouts: WorkoutRow[], frozenDates: string[] = []) {
   const today = userToday(user);
   const achievements = buildAchievements(workouts, user.xp || 0, today);
   const level = Math.max(1, Math.floor((user.xp || 0) / 1000) + 1);
@@ -42,8 +48,11 @@ export function userDto(user: UserRow, workouts: WorkoutRow[]) {
     bio: user.bio || "",
     avatarData: user.avatar_data || "",
     xp: user.xp || 0,
+    // XP que ainda pode ser gasto na loja (o XP total, que define o level, nao diminui).
+    xpBalance: Math.max(0, (user.xp || 0) - (user.xp_spent || 0)),
     level,
-    streak: calculateStreak(workouts, today),
+    streak: streakWithFreezes(workouts, frozenDates, today),
+    streakFreezes: user.streak_freezes || 0,
     totalWorkouts: countTrainingDays(workouts),
     achievementsCount: achievements.filter((achievement) => achievement.unlocked).length,
     maxXp: level * 1000,
@@ -53,11 +62,18 @@ export function userDto(user: UserRow, workouts: WorkoutRow[]) {
 }
 
 export async function dashboardPayload(user: UserRow) {
-  const workouts = await getUserWorkouts(user.id);
-  const achievements = buildAchievements(workouts, user.xp || 0, userToday(user));
+  const today = userToday(user);
+  // Se o usuario perdeu dias e tem protecoes, elas sao usadas antes de montar a tela.
+  if ((user.streak_freezes || 0) > 0 && (await settleStreakFreezes(user.id, today)) > 0) {
+    user = (await getUserById(user.id)) ?? user;
+  }
+  const [workouts, frozenDates] = await Promise.all([getUserWorkouts(user.id), getFrozenDates(pool, user.id)]);
+  const achievements = buildAchievements(workouts, user.xp || 0, today);
   return {
-    user: userDto(user, workouts),
+    user: userDto(user, workouts, frozenDates),
     workouts: workouts.map(workoutDto),
     achievements,
+    frozenDates,
+    shop: { freezeCost: FREEZE_COST, maxFreezes: MAX_FREEZES },
   };
 }

@@ -177,6 +177,23 @@ export const migrations: Migration[] = [
       await addColumnIfMissing(connection, database, "users", "last_reminder_date", "last_reminder_date DATE NULL");
     },
   },
+  {
+    id: "008_streak_freezes",
+    up: async (connection, database) => {
+      // Protecoes guardadas e XP gasto na loja (o level continua usando o XP total).
+      await addColumnIfMissing(connection, database, "users", "streak_freezes", "streak_freezes INT NOT NULL DEFAULT 0");
+      await addColumnIfMissing(connection, database, "users", "xp_spent", "xp_spent INT NOT NULL DEFAULT 0");
+      await connection.query(`
+        CREATE TABLE IF NOT EXISTS streak_freeze_days (
+          user_id INT NOT NULL,
+          date DATE NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (user_id, date),
+          CONSTRAINT fk_streak_freeze_days_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+    },
+  },
 ];
 
 export async function runMigrations(pool: mysql.Pool, database: string) {

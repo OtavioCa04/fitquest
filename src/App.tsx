@@ -24,6 +24,7 @@ import {
 import { buildDailyMissions, formatDate, todayInTimezone } from "./achievements";
 import { api, clearToken, saveToken, token, UNAUTHORIZED_EVENT } from "./api";
 import { ReminderSettings } from "./components/ReminderSettings";
+import { StreakCard } from "./components/StreakCard";
 import { disablePush } from "./pwa";
 import { WorkoutHeatmap } from "./components/WorkoutHeatmap";
 import {
@@ -768,24 +769,13 @@ function HomeScreen({
 
   return (
     <Shell screen="home" setScreen={setScreen}>
-      <section className="mb-10 rounded-3xl border border-[#353437] bg-[#1c1b1d] p-5">
-        <div className="flex items-center gap-4">
-          <div className="rounded-2xl bg-[#00e676]/10 p-4 text-[#00e676]">
-            <Flame size={34} fill="currentColor" />
-          </div>
-          <div>
-            <p className="text-xl font-black">
-              <span className="text-[#00e676]">{data.user.streak}</span> DIAS
-              SEGUIDOS
-            </p>
-            <p className="text-lg font-bold text-[#d7ded2]">
-              Mantenha o ritmo!
-            </p>
-          </div>
-        </div>
-      </section>
+      <StreakCard data={data} applyData={applyData} />
 
-      <WorkoutHeatmap workouts={data.workouts} today={todayInTimezone(data.user.timezone)} />
+      <WorkoutHeatmap
+        workouts={data.workouts}
+        frozenDates={data.frozenDates}
+        today={todayInTimezone(data.user.timezone)}
+      />
 
       <h2 className="mb-6 text-4xl font-black uppercase">Ultimos treinos</h2>
       {error && (

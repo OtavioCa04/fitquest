@@ -6,6 +6,7 @@ export interface HeatmapDay {
   xp: number;
   level: 0 | 1 | 2 | 3 | 4;
   future: boolean;
+  frozen: boolean;
 }
 
 export const HEATMAP_WEEKS = 16;
@@ -27,7 +28,9 @@ export function buildHeatmap(
   workouts: { date: string; xp: number }[],
   today: string,
   weeks = HEATMAP_WEEKS,
+  frozenDates: string[] = [],
 ) {
+  const frozen = new Set(frozenDates);
   const byDate = new Map<string, { count: number; xp: number }>();
   for (const workout of workouts) {
     const entry = byDate.get(workout.date) ?? { count: 0, xp: 0 };
@@ -50,6 +53,7 @@ export function buildHeatmap(
         xp: entry?.xp ?? 0,
         level: levelFor(entry?.count ?? 0),
         future,
+        frozen: !future && frozen.has(date),
       });
     }
     columns.push(column);

@@ -1,13 +1,14 @@
 import type mysql from "mysql2/promise";
 import webpush from "web-push";
 import {
-  calculateStreak,
   DEFAULT_TIMEZONE,
   formatDate,
   hourInTimezone,
   todayInTimezone,
 } from "./achievements";
 import { getUserWorkouts, pool } from "./db";
+import { streakWithFreezes } from "./dto";
+import { getFrozenDates, settleStreakFreezes } from "./streak-freeze";
 import { appUrl } from "./mailer";
 import type { UserRow } from "./server-types";
 
@@ -135,8 +136,10 @@ export async function runStreakReminders(now = new Date()) {
     const localHour = hourInTimezone(user.timezone || DEFAULT_TIMEZONE, now);
     if (localHour < hour || lastReminderDate === today) continue;
 
+    // Protecoes cobrem dias ja perdidos; depois disso a sequencia ainda pode estar viva.
+    if ((user.streak_freezes || 0) > 0) await settleStreakFreezes(user.id, today);
     const workouts = await getUserWorkouts(user.id);
-    const streak = calculateStreak(workouts, today);
+    const streak = streakWithFreezes(workouts, await getFrozenDates(pool, user.id), today);
     const trainedToday = workouts.some((workout) => formatDate(workout.date) === today);
     if (!shouldRemind({ streak, trainedToday, localHour, reminderHour: hour, today, lastReminderDate })) continue;
 
