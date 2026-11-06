@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { formatDate } from "./achievements";
+import { addDays, formatDate } from "./achievements";
 import type { Intensity } from "./server-types";
 
 // Erro de entrada do usuario: a mensagem pode ser mostrada para o cliente.
@@ -32,9 +32,9 @@ function isRealDate(value: string) {
   return !Number.isNaN(parsed.getTime()) && formatDate(parsed) === value;
 }
 
-// `currentDate` e a data atual do treino quando ele esta sendo editado: manter a mesma data
-// e sempre permitido, mesmo que ela ja tenha saido da janela de dias retroativos.
-export function parseWorkoutInput(body: Record<string, unknown>, now = new Date(), currentDate?: string) {
+// `today` e a data de hoje no fuso do usuario. `currentDate` e a data atual do treino quando ele
+// esta sendo editado: manter a mesma data e sempre permitido, mesmo fora da janela retroativa.
+export function parseWorkoutInput(body: Record<string, unknown>, today: string, currentDate?: string) {
   const intensity = requireString(body.intensity, "intensity") as Intensity;
   if (!INTENSITIES.includes(intensity)) throw new ValidationError("Intensidade invalida.");
 
@@ -43,11 +43,8 @@ export function parseWorkoutInput(body: Record<string, unknown>, now = new Date(
     throw new ValidationError("Data invalida. Use o formato YYYY-MM-DD.");
   }
 
-  const today = formatDate(now);
-  const oldest = new Date(now);
-  oldest.setDate(oldest.getDate() - MAX_BACKDATE_DAYS);
   if (date > today) throw new ValidationError("Nao e possivel cadastrar treinos no futuro.");
-  if (date !== currentDate && date < formatDate(oldest)) {
+  if (date !== currentDate && date < addDays(today, -MAX_BACKDATE_DAYS)) {
     throw new ValidationError(`So e possivel cadastrar treinos dos ultimos ${MAX_BACKDATE_DAYS} dias.`);
   }
 

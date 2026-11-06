@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { calculateStreak, buildAchievements, buildDailyMissions } from "./achievements";
+import {
+  addDays,
+  buildAchievements,
+  buildDailyMissions,
+  calculateStreak,
+  isValidTimezone,
+  todayInTimezone,
+} from "./achievements";
 import { hashPassword, verifyPassword } from "./auth";
 import type { WorkoutRow } from "./server-types";
 
@@ -59,6 +66,29 @@ describe("calculateStreak", () => {
     vi.setSystemTime(new Date("2026-06-05T23:30:00"));
     expect(calculateStreak([workout("2026-06-05")])).toBe(1);
     vi.useRealTimers();
+  });
+});
+
+describe("timezones", () => {
+  it("uses the user's timezone to decide what day it is", () => {
+    const now = new Date("2026-06-06T01:30:00Z");
+    expect(todayInTimezone("America/Sao_Paulo", now)).toBe("2026-06-05");
+    expect(todayInTimezone("Europe/Lisbon", now)).toBe("2026-06-06");
+  });
+
+  it("counts the streak from the given day", () => {
+    const workouts = [workout("2026-06-04"), workout("2026-06-05")];
+    expect(calculateStreak(workouts, "2026-06-05")).toBe(2);
+    expect(calculateStreak(workouts, "2026-06-07")).toBe(0);
+  });
+
+  it("adds days across month boundaries", () => {
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+  });
+
+  it("rejects unknown timezones", () => {
+    expect(isValidTimezone("America/Sao_Paulo")).toBe(true);
+    expect(isValidTimezone("Mars/Base")).toBe(false);
   });
 });
 

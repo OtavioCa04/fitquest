@@ -4,7 +4,7 @@ import type mysql from "mysql2/promise";
 import { createToken, deleteToken, getBearerToken, hashPassword, verifyPassword } from "../auth";
 import { getUserById, pool } from "../db";
 import { dashboardPayload } from "../dto";
-import { authRequired } from "../middleware";
+import { authRequired, syncTimezone } from "../middleware";
 import type { UserRow } from "../server-types";
 import { ValidationError, asyncHandler, requireString } from "../validation";
 
@@ -71,8 +71,9 @@ authRouter.post("/register", authLimiter, asyncHandler(async (req, res) => {
     throw error;
   }
 
-  const user = await getUserById(insertId);
-  if (!user) throw new Error("Nao foi possivel carregar o usuario criado.");
+  const created = await getUserById(insertId);
+  if (!created) throw new Error("Nao foi possivel carregar o usuario criado.");
+  const user = await syncTimezone(req, created);
   res.status(201).json({ token: await createToken(user.id), ...(await dashboardPayload(user)) });
 }));
 
@@ -91,7 +92,8 @@ authRouter.post("/login", authLimiter, asyncHandler(async (req, res) => {
     return;
   }
 
-  res.json({ token: await createToken(user.id), ...(await dashboardPayload(user)) });
+  const synced = await syncTimezone(req, user);
+  res.json({ token: await createToken(synced.id), ...(await dashboardPayload(synced)) });
 }));
 
 authRouter.post("/logout", authRequired(async (req, res) => {

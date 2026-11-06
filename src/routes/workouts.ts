@@ -2,7 +2,7 @@ import express from "express";
 import type mysql from "mysql2/promise";
 import { buildDailyMissions, formatDate } from "../achievements";
 import { getUserById, getUserWorkouts, pool } from "../db";
-import { dashboardPayload, workoutDto } from "../dto";
+import { dashboardPayload, userToday, workoutDto } from "../dto";
 import { authRequired } from "../middleware";
 import type { UserRow, WorkoutRow } from "../server-types";
 import { MAX_WORKOUTS_PER_DAY, ValidationError, parseWorkoutInput } from "../validation";
@@ -51,8 +51,7 @@ async function assertDailyLimit(connection: mysql.PoolConnection, userId: number
 
 // Recalcula as missoes de hoje: paga as que foram completadas e retira as que deixaram de estar
 // completas (ex.: o unico treino do dia foi excluido). Dias passados nao sao mexidos.
-async function syncTodayMissionRewards(connection: mysql.PoolConnection, userId: number) {
-  const today = formatDate(new Date());
+async function syncTodayMissionRewards(connection: mysql.PoolConnection, userId: number, today: string) {
   const [rows] = await connection.query<mysql.RowDataPacket[]>(
     "SELECT * FROM workouts WHERE user_id = ? ORDER BY date DESC, id DESC",
     [userId]
@@ -120,7 +119,8 @@ workoutsRouter.get("/", authRequired(async (_req, res, user) => {
 }));
 
 workoutsRouter.post("/", authRequired(async (req, res, user) => {
-  const payload = parseWorkoutInput(req.body ?? {});
+  const today = userToday(user);
+  const payload = parseWorkoutInput(req.body ?? {}, today);
 
   const workoutId = await withTransaction(async (connection) => {
     await lockUser(connection, user.id);
@@ -131,7 +131,7 @@ workoutsRouter.post("/", authRequired(async (req, res, user) => {
       [user.id, payload.type, payload.date, payload.startTime, payload.endTime, payload.intensity, payload.detail, payload.xp]
     );
     await addXp(connection, user.id, payload.xp);
-    await syncTodayMissionRewards(connection, user.id);
+    await syncTodayMissionRewards(connection, user.id, today);
     return result.insertId;
   });
 
@@ -141,11 +141,12 @@ workoutsRouter.post("/", authRequired(async (req, res, user) => {
 
 workoutsRouter.put("/:id", authRequired(handleNotFound(async (req, res, user) => {
   const workoutId = parseWorkoutId(req.params.id);
+  const today = userToday(user);
 
   await withTransaction(async (connection) => {
     await lockUser(connection, user.id);
     const current = await findWorkout(connection, user.id, workoutId);
-    const payload = parseWorkoutInput(req.body ?? {}, new Date(), formatDate(current.date));
+    const payload = parseWorkoutInput(req.body ?? {}, today, formatDate(current.date));
     await assertDailyLimit(connection, user.id, payload.date, workoutId);
 
     await connection.query(
@@ -153,7 +154,7 @@ workoutsRouter.put("/:id", authRequired(handleNotFound(async (req, res, user) =>
       [payload.type, payload.date, payload.startTime, payload.endTime, payload.intensity, payload.detail, payload.xp, workoutId]
     );
     await addXp(connection, user.id, payload.xp - current.xp);
-    await syncTodayMissionRewards(connection, user.id);
+    await syncTodayMissionRewards(connection, user.id, today);
   });
 
   await respondWithDashboard(res, user.id);
@@ -161,13 +162,14 @@ workoutsRouter.put("/:id", authRequired(handleNotFound(async (req, res, user) =>
 
 workoutsRouter.delete("/:id", authRequired(handleNotFound(async (req, res, user) => {
   const workoutId = parseWorkoutId(req.params.id);
+  const today = userToday(user);
 
   await withTransaction(async (connection) => {
     await lockUser(connection, user.id);
     const current = await findWorkout(connection, user.id, workoutId);
     await connection.query("DELETE FROM workouts WHERE id = ?", [workoutId]);
     await addXp(connection, user.id, -current.xp);
-    await syncTodayMissionRewards(connection, user.id);
+    await syncTodayMissionRewards(connection, user.id, today);
   });
 
   await respondWithDashboard(res, user.id);

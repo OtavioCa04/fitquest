@@ -29,6 +29,35 @@ export function formatDate(value: string | Date) {
   return String(value).slice(0, 10);
 }
 
+export const DEFAULT_TIMEZONE = "America/Sao_Paulo";
+
+export function isValidTimezone(value: unknown): value is string {
+  if (typeof value !== "string" || value.length === 0 || value.length > 64) return false;
+  try {
+    new Intl.DateTimeFormat("en-CA", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Data (YYYY-MM-DD) de "agora" no fuso do usuario, independente do fuso do servidor.
+export function todayInTimezone(timezone: string, now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+// Soma dias a uma data YYYY-MM-DD sem passar por fuso horario.
+export function addDays(date: string, days: number) {
+  const cursor = new Date(`${date}T00:00:00Z`);
+  cursor.setUTCDate(cursor.getUTCDate() + days);
+  return cursor.toISOString().slice(0, 10);
+}
+
 export function formatTime(value: string) {
   return String(value).slice(0, 5);
 }
@@ -49,16 +78,18 @@ export function totalWorkoutKm(
   return workouts.reduce((sum, workout) => sum + workoutKm(workout), 0);
 }
 
-export function calculateStreak(workouts: WorkoutRow[]) {
+export function calculateStreak(
+  workouts: Pick<WorkoutRow, "date">[],
+  today = formatDate(new Date()),
+) {
   const dates = new Set(workouts.map((workout) => formatDate(workout.date)));
-  const cursor = new Date();
   // O dia de hoje ainda pode ganhar treino: a sequencia so quebra se ontem tambem ficou vazio.
-  if (!dates.has(formatDate(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let cursor = dates.has(today) ? today : addDays(today, -1);
 
   let streak = 0;
-  while (dates.has(formatDate(cursor))) {
+  while (dates.has(cursor)) {
     streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
+    cursor = addDays(cursor, -1);
   }
 
   return streak;
@@ -82,7 +113,7 @@ export function buildDailyMissions(
   const trainedAfter18Today = todayWorkouts.some(
     (workout) => Number(workoutStartTime(workout).slice(0, 2)) >= 18,
   );
-  const streak = calculateStreak(workouts as WorkoutRow[]);
+  const streak = calculateStreak(workouts, date);
 
   const missions = [
     {
@@ -129,6 +160,7 @@ export function buildDailyMissions(
 export function buildAchievements(
   workouts: WorkoutRow[],
   xp: number,
+  today = formatDate(new Date()),
 ): Achievement[] {
   const total = workouts.length;
   const intense = workouts.filter(
@@ -141,7 +173,7 @@ export function buildAchievements(
       )
       .map((workout) => formatDate(workout.date)),
   ).size;
-  const streak = calculateStreak(workouts);
+  const streak = calculateStreak(workouts, today);
   const uniqueTypes = new Set(
     workouts.map((workout) => workout.type.toLowerCase().trim()),
   ).size;

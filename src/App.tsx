@@ -77,6 +77,8 @@ async function api<T>(url: string, options: RequestInit = {}) {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      // O servidor usa o fuso do navegador para saber quando o "dia" do usuario vira.
+      "X-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone,
       ...(token() ? { Authorization: `Bearer ${token()}` } : {}),
       ...options.headers,
     },

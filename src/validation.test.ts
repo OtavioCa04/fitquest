@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError, parseWorkoutInput } from "./validation";
 
-const now = new Date("2026-06-05T12:00:00");
+const today = "2026-06-05";
 
 function input(overrides: Record<string, unknown> = {}) {
   return {
@@ -17,11 +17,11 @@ function input(overrides: Record<string, unknown> = {}) {
 
 describe("parseWorkoutInput", () => {
   it("accepts a valid workout and computes xp", () => {
-    expect(parseWorkoutInput(input(), now)).toMatchObject({ date: "2026-06-05", xp: 50 });
+    expect(parseWorkoutInput(input(), today)).toMatchObject({ date: "2026-06-05", xp: 50 });
   });
 
   it("accepts a workout from a few days ago", () => {
-    expect(parseWorkoutInput(input({ date: "2026-06-01" }), now).date).toBe("2026-06-01");
+    expect(parseWorkoutInput(input({ date: "2026-06-01" }), today).date).toBe("2026-06-01");
   });
 
   it.each([
@@ -33,6 +33,6 @@ describe("parseWorkoutInput", () => {
     ["same start and end", { endTime: "07:00" }],
     ["invalid intensity", { intensity: "Extremo" }],
   ])("rejects %s", (_name, overrides) => {
-    expect(() => parseWorkoutInput(input(overrides), now)).toThrow(ValidationError);
+    expect(() => parseWorkoutInput(input(overrides), today)).toThrow(ValidationError);
   });
 });

@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { isValidTimezone } from "./achievements";
 import { getBearerToken, hashToken } from "./auth";
 import { getUserById, pool } from "./db";
 import type { AuthenticatedHandler, UserRow } from "./server-types";
@@ -19,6 +20,14 @@ export async function getCurrentUser(req: Request): Promise<UserRow | null> {
   return getUserById(session.user_id);
 }
 
+// O navegador manda o fuso dele em todo request; guardamos quando muda (ex.: viagem).
+export async function syncTimezone(req: Request, user: UserRow) {
+  const timezone = req.header("x-timezone");
+  if (!isValidTimezone(timezone) || timezone === user.timezone) return user;
+  await pool.query("UPDATE users SET timezone = ? WHERE id = ?", [timezone, user.id]);
+  return { ...user, timezone };
+}
+
 export function authRequired(handler: AuthenticatedHandler) {
   return asyncHandler(async (req: Request, res: Response) => {
     const user = await getCurrentUser(req);
@@ -26,6 +35,6 @@ export function authRequired(handler: AuthenticatedHandler) {
       res.status(401).json({ error: "Voce precisa fazer login." });
       return;
     }
-    await handler(req, res, user);
+    await handler(req, res, await syncTimezone(req, user));
   });
 }

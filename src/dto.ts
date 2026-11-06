@@ -1,6 +1,18 @@
-import { buildAchievements, calculateStreak, countTrainingDays, formatDate, formatTime } from "./achievements";
+import {
+  DEFAULT_TIMEZONE,
+  buildAchievements,
+  calculateStreak,
+  countTrainingDays,
+  formatDate,
+  formatTime,
+  todayInTimezone,
+} from "./achievements";
 import { getUserWorkouts } from "./db";
 import type { UserRow, WorkoutRow } from "./server-types";
+
+export function userToday(user: Pick<UserRow, "timezone">) {
+  return todayInTimezone(user.timezone || DEFAULT_TIMEZONE);
+}
 
 export function workoutDto(workout: WorkoutRow) {
   return {
@@ -17,7 +29,8 @@ export function workoutDto(workout: WorkoutRow) {
 }
 
 export function userDto(user: UserRow, workouts: WorkoutRow[]) {
-  const achievements = buildAchievements(workouts, user.xp || 0);
+  const today = userToday(user);
+  const achievements = buildAchievements(workouts, user.xp || 0, today);
   const level = Math.max(1, Math.floor((user.xp || 0) / 1000) + 1);
 
   return {
@@ -30,17 +43,18 @@ export function userDto(user: UserRow, workouts: WorkoutRow[]) {
     avatarData: user.avatar_data || "",
     xp: user.xp || 0,
     level,
-    streak: calculateStreak(workouts),
+    streak: calculateStreak(workouts, today),
     totalWorkouts: countTrainingDays(workouts),
     achievementsCount: achievements.filter((achievement) => achievement.unlocked).length,
     maxXp: level * 1000,
+    timezone: user.timezone || DEFAULT_TIMEZONE,
     createdAt: user.created_at,
   };
 }
 
 export async function dashboardPayload(user: UserRow) {
   const workouts = await getUserWorkouts(user.id);
-  const achievements = buildAchievements(workouts, user.xp || 0);
+  const achievements = buildAchievements(workouts, user.xp || 0, userToday(user));
   return {
     user: userDto(user, workouts),
     workouts: workouts.map(workoutDto),

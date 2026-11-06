@@ -121,6 +121,19 @@ export const migrations: Migration[] = [
       `);
     },
   },
+  {
+    // Fuso IANA do usuario (enviado pelo navegador), usado para saber quando o "dia" vira.
+    id: "004_user_timezone",
+    up: async (connection, database) => {
+      await addColumnIfMissing(
+        connection,
+        database,
+        "users",
+        "timezone",
+        "timezone VARCHAR(64) NOT NULL DEFAULT 'America/Sao_Paulo'",
+      );
+    },
+  },
 ];
 
 export async function runMigrations(pool: mysql.Pool, database: string) {

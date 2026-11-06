@@ -11,6 +11,7 @@ export type UserRow = {
   bio: string | null;
   avatar_data: string | null;
   xp: number;
+  timezone: string;
   password_hash: string;
   created_at: Date;
 };

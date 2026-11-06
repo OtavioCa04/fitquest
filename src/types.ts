@@ -14,6 +14,7 @@ export interface UserAccount {
   totalWorkouts: number;
   achievementsCount: number;
   maxXp: number;
+  timezone: string;
   createdAt: string;
 }
 
