@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { getBearerToken } from "./auth";
+import { getBearerToken, hashToken } from "./auth";
 import { getUserById, pool } from "./db";
 import type { AuthenticatedHandler, UserRow } from "./server-types";
 import { asyncHandler } from "./validation";
@@ -8,10 +8,10 @@ export async function getCurrentUser(req: Request): Promise<UserRow | null> {
   const token = getBearerToken(req);
   if (!token) return null;
 
-  await pool.query("DELETE FROM sessions WHERE created_at < NOW() - INTERVAL 30 DAY");
+  // Sessoes expiradas sao ignoradas aqui e apagadas no proximo login (createToken).
   const [rows] = await pool.query(
-    "SELECT user_id FROM sessions WHERE token = ? AND created_at > NOW() - INTERVAL 30 DAY LIMIT 1",
-    [token]
+    "SELECT user_id FROM sessions WHERE token_hash = ? AND created_at > NOW() - INTERVAL 30 DAY LIMIT 1",
+    [hashToken(token)]
   );
   const session = (rows as Array<{ user_id: number }>)[0];
   if (!session) return null;

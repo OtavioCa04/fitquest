@@ -104,6 +104,23 @@ export const migrations: Migration[] = [
       }
     },
   },
+  {
+    // O banco passa a guardar so o SHA-256 do token: um vazamento da tabela nao permite sequestrar sessoes.
+    // Os tokens antigos nao podem ser convertidos, entao todos os usuarios precisam entrar de novo.
+    id: "003_hash_session_tokens",
+    up: async (connection) => {
+      await connection.query("DROP TABLE IF EXISTS sessions");
+      await connection.query(`
+        CREATE TABLE sessions (
+          token_hash CHAR(64) PRIMARY KEY,
+          user_id INT NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          INDEX idx_sessions_user (user_id),
+          CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+    },
+  },
 ];
 
 export async function runMigrations(pool: mysql.Pool, database: string) {

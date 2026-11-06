@@ -14,14 +14,18 @@ export function verifyPassword(password: string, storedHash: string) {
   return crypto.timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(candidate, "hex"));
 }
 
+export function hashToken(token: string) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
 export async function deleteExpiredSessions() {
   await pool.query("DELETE FROM sessions WHERE created_at < NOW() - INTERVAL 30 DAY");
 }
 
 export async function createToken(userId: number) {
   await deleteExpiredSessions();
-  const token = crypto.randomUUID();
-  await pool.query("INSERT INTO sessions (token, user_id) VALUES (?, ?)", [token, userId]);
+  const token = crypto.randomBytes(32).toString("base64url");
+  await pool.query("INSERT INTO sessions (token_hash, user_id) VALUES (?, ?)", [hashToken(token), userId]);
   return token;
 }
 
@@ -31,6 +35,5 @@ export function getBearerToken(req: Request) {
 }
 
 export async function deleteToken(token: string) {
-  await deleteExpiredSessions();
-  await pool.query("DELETE FROM sessions WHERE token = ?", [token]);
+  await pool.query("DELETE FROM sessions WHERE token_hash = ?", [hashToken(token)]);
 }
