@@ -24,7 +24,10 @@ import {
 import { buildDailyMissions, formatDate, todayInTimezone } from "./achievements";
 import { api, clearToken, saveToken, token, UNAUTHORIZED_EVENT } from "./api";
 import { ReminderSettings } from "./components/ReminderSettings";
+import { CelebrationOverlay, celebrationKey } from "./components/CelebrationOverlay";
 import { StreakCard } from "./components/StreakCard";
+import { Celebration, findCelebrations } from "./celebrations";
+import { nextTitle, titleForLevel } from "./titles";
 import { disablePush } from "./pwa";
 import { WorkoutHeatmap } from "./components/WorkoutHeatmap";
 import {
@@ -857,6 +860,7 @@ function AchievementsScreen({
 }) {
   const [selectedAchievement, setSelectedAchievement] =
     useState<Achievement | null>(null);
+  const upcomingTitle = nextTitle(data.user.level);
 
   return (
     <Shell screen="achievements" setScreen={setScreen}>
@@ -871,8 +875,13 @@ function AchievementsScreen({
           Status atual
         </p>
         <h3 className="mt-2 text-3xl font-black text-[#75ff9e]">
-          Mestre da Trilha
+          {titleForLevel(data.user.level)}
         </h3>
+        {upcomingTitle && (
+          <p className="mt-1 text-sm font-bold text-[#bacbb9]">
+            Proximo titulo no level {upcomingTitle.level}: {upcomingTitle.title}
+          </p>
+        )}
         <p className="mt-2 text-lg font-bold text-[#d7ded2]">
           {data.user.achievementsCount}/{data.achievements.length} Desafios
           Completos
@@ -1567,6 +1576,9 @@ function ProfileScreen({
         <p className="text-lg font-black text-[#00e676]">
           {data.user.username}
         </p>
+        <p className="mx-auto mt-3 inline-block rounded-full border border-[#ffdb3c]/40 bg-[#ffdb3c]/10 px-4 py-1 text-sm font-black uppercase tracking-widest text-[#ffdb3c]">
+          {titleForLevel(data.user.level)}
+        </p>
       </section>
 
       <section className="my-8">
@@ -1653,6 +1665,16 @@ export default function App() {
   const [resetToken, setResetToken] = useState(
     () => new URLSearchParams(window.location.search).get("reset") || "",
   );
+
+  const [celebrations, setCelebrations] = useState<Celebration[]>([]);
+
+  // Toda resposta que muda os dados passa por aqui: se subiu de level ou
+  // desbloqueou conquista, entra na fila de comemoracoes.
+  const applyData = (next: DashboardData) => {
+    const found = findCelebrations(data, next);
+    if (found.length > 0) setCelebrations((queue) => [...queue, ...found]);
+    setData(next);
+  };
 
   // Qualquer navegacao normal sai do modo de edicao de treino.
   const navigate = (next: Screen) => {
@@ -1750,25 +1772,26 @@ export default function App() {
     user: { ...data.user, xp: Math.max(data.user.xp, totalXp) },
   };
 
+  let content: React.ReactNode;
   if (screen === "achievements")
-    return <AchievementsScreen data={syncedData} setScreen={navigate} />;
-  if (screen === "missions")
-    return <MissionsScreen data={syncedData} setScreen={navigate} />;
-  if (screen === "workout")
-    return (
+    content = <AchievementsScreen data={syncedData} setScreen={navigate} />;
+  else if (screen === "missions")
+    content = <MissionsScreen data={syncedData} setScreen={navigate} />;
+  else if (screen === "workout")
+    content = (
       <WorkoutScreen
         key={editingWorkout?.id ?? "new"}
         data={syncedData}
-        applyData={setData}
+        applyData={applyData}
         setScreen={navigate}
         editing={editingWorkout}
       />
     );
-  if (screen === "profile")
-    return (
+  else if (screen === "profile")
+    content = (
       <ProfileScreen
         data={syncedData}
-        applyData={setData}
+        applyData={applyData}
         logout={logout}
         onAccountDeleted={() => {
           clearToken();
@@ -1778,15 +1801,31 @@ export default function App() {
         setScreen={navigate}
       />
     );
+  else
+    content = (
+      <HomeScreen
+        data={syncedData}
+        setScreen={navigate}
+        applyData={applyData}
+        onEdit={(workout) => {
+          setEditingWorkout(workout);
+          setScreen("workout");
+        }}
+      />
+    );
+
   return (
-    <HomeScreen
-      data={syncedData}
-      setScreen={navigate}
-      applyData={setData}
-      onEdit={(workout) => {
-        setEditingWorkout(workout);
-        setScreen("workout");
-      }}
-    />
+    <>
+      {content}
+      <CelebrationOverlay
+        celebrations={celebrations}
+        // So avanca se o toque foi no card atual (evita pular um com toque duplo).
+        onNext={(key) =>
+          setCelebrations((queue) =>
+            queue[0] && celebrationKey(queue[0]) === key ? queue.slice(1) : queue,
+          )
+        }
+      />
+    </>
   );
 }
