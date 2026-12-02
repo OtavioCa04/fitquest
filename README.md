@@ -57,7 +57,8 @@ npm start
 ### Hostinger (app Node.js em hospedagem compartilhada)
 
 - Crie o banco MySQL no hPanel antes (o usuario do banco nao pode criar bancos; o app detecta isso e usa o banco existente).
-- **Arquivo de entrada:** `server.js` · **Build:** `npm run build` · **Start:** `npm start` · Node 20 ou 22.
+- Em "Configurações e reimplantação", use a configuracao predefinida **Other** (o preset Express nao roda build), **Comando de construcao:** `npm run build`, **Diretorio de saida:** vazio, **Arquivo de entrada:** `server.js`, Node 20 ou 22.
+- O LiteSpeed da Hostinger carrega o `server.js` com `require()`, por isso ele nao pode ter `await` no topo do arquivo. Erros de inicializacao aparecem em "Logs de execucao".
 - Variaveis: `DB_HOST` (normalmente `localhost`), `DB_USER`, `DB_PASSWORD`, `DB_NAME` com os dados do hPanel, `TRUST_PROXY=1`, `APP_URL` com o dominio, e as demais acima.
 
 O app precisa de HTTPS em producao para poder ser instalado e mandar notificacoes (em `localhost` funciona sem).
