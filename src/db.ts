@@ -28,8 +28,17 @@ export async function initDatabase() {
     password: DB_PASSWORD,
   });
 
-  await connection.query(`CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
-  await connection.end();
+  try {
+    await connection.query(`CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  } catch (error) {
+    // Hospedagem compartilhada (Hostinger, cPanel): o banco e criado no painel e o
+    // usuario nao tem permissao de CREATE DATABASE. Seguimos e usamos o banco existente.
+    const code = (error as { code?: string }).code;
+    if (code !== "ER_DBACCESS_DENIED_ERROR" && code !== "ER_ACCESS_DENIED_ERROR") throw error;
+    console.log(`Sem permissao para criar o banco; usando o banco existente "${DB_NAME}".`);
+  } finally {
+    await connection.end();
+  }
 
   pool = mysql.createPool({
     host: DB_HOST,

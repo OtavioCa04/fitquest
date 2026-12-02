@@ -48,11 +48,17 @@ npm run build
 npm start
 ```
 
-`npm start` roda com `NODE_ENV=production` e serve o front-end ja compilado de `dist/`. Em hospedagens como Render ou Railway, configure:
+`npm start` roda `node server.js`, que liga `NODE_ENV=production`, carrega o `server.ts` via tsx e serve o front-end ja compilado de `dist/`. Em hospedagens como Render ou Railway, configure:
 
 - **Build command:** `npm install && npm run build`
 - **Start command:** `npm start`
 - **Variaveis:** as do `.env.example`, com `TRUST_PROXY=1` (a hospedagem fica na frente do app como proxy), `APP_URL` com o endereco publico, `RESEND_API_KEY`/`MAIL_FROM` para os emails, `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` para os lembretes (gere com `npx web-push generate-vapid-keys`) e os dados do MySQL gerenciado.
+
+### Hostinger (app Node.js em hospedagem compartilhada)
+
+- Crie o banco MySQL no hPanel antes (o usuario do banco nao pode criar bancos; o app detecta isso e usa o banco existente).
+- **Arquivo de entrada:** `server.js` · **Build:** `npm run build` · **Start:** `npm start` · Node 20 ou 22.
+- Variaveis: `DB_HOST` (normalmente `localhost`), `DB_USER`, `DB_PASSWORD`, `DB_NAME` com os dados do hPanel, `TRUST_PROXY=1`, `APP_URL` com o dominio, e as demais acima.
 
 O app precisa de HTTPS em producao para poder ser instalado e mandar notificacoes (em `localhost` funciona sem).
 
